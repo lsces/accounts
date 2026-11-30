@@ -33,7 +33,7 @@
 				<tbody>
 					{foreach $rows as $r}
 						<tr>
-							<td>{$r.date|escape}</td><td>{$r.item|escape}</td><td>{$r.desc|escape}</td>
+							<td>{$r.date|escape}</td><td>{$r.item|escape}</td><td>{$r.desc|escape}{if $r.via}<br /><small class="text-muted">{$r.via|escape}</small>{/if}</td>
 							<td>{if $r.supplier_id}<a href="{$smarty.const.BIT_ROOT_URL}index.php?content_id={$r.supplier_id}">{$r.supplier|escape}</a>{/if}{if $canUpdate} <a class="btn btn-default btn-xs" title="{tr}Set supplier{/tr}" href="{$smarty.const.ACCOUNTS_PKG_URL}edit_line.php?content_id={$gContent->mContentId}&amp;xref_id={$r.xref_id}&amp;ty={$ty|escape:'url'}&amp;page={$page}">{if $r.supplier_id}{tr}Change{/tr}{else}{tr}Set{/tr}{/if}</a>{/if}</td>
 							<td class="text-right">{$r.out}</td><td class="text-right">{$r.in}</td><td class="text-right">{$r.balance}</td>
 						</tr>
@@ -45,6 +45,37 @@
 			<p>{tr}No transactions yet.{/tr}</p>
 		{/if}
 			{/jstab}
+			{if $isPaypalAcct}{jstab title="Unmatched"}
+		<h3>{tr}PayPal money in or out with no bank line yet{/tr}</h3>
+		{if $ppUnmatched}
+			<p class="help-block">{tr}Funding and payout lines the import could not pair with a bank line (same amount, a few days either side). The bank line may not be imported yet: importing a bank statement tries again by itself. Pair one by hand here if it will not.{/tr}</p>
+			{form}
+				<input type="hidden" name="content_id" value="{$gContent->mContentId}" />
+				<table class="table table-condensed">
+					<thead><tr><th>{tr}Date{/tr}</th><th>{tr}Type{/tr}</th><th>{tr}Who{/tr}</th><th class="text-right">{tr}Amount{/tr}</th>{if $canUpdate}<th>{tr}Bank line{/tr}</th>{/if}</tr></thead>
+					<tbody>
+						{foreach $ppUnmatched as $u}
+							<tr><td>{$u.date|escape}</td><td>{$u.item|escape}</td><td>{$u.name|escape}</td><td class="text-right">{$u.amount}</td>
+								{if $canUpdate}<td>{if $u.cands}<select name="bank[{$u.xref_id}]" class="form-control input-sm">{foreach $u.cands as $c}<option value="{$c.xref_id}">{if $c.exact}= {/if}{$c.label|escape}</option>{/foreach}</select> <button type="submit" class="btn btn-default btn-xs" name="link_paypal" value="{$u.xref_id}" title="{tr}Pair with the chosen bank line{/tr}">{biticon ipackage="icons" iname="dialog-ok" iexplain="Pair"}</button>{else}<small>{tr}no bank line to pick{/tr}</small>{/if}</td>{/if}
+							</tr>
+						{/foreach}
+					</tbody>
+				</table>
+			{/form}
+		{else}
+			<p>{tr}None: every funding and payout line is paired with a bank line.{/tr}</p>
+		{/if}
+		<h3>{tr}Bank lines naming PayPal with no PayPal line{/tr}</h3>
+		{if $bankUnmatched}
+			<p class="help-block">{tr}Bank lines that mention PayPal and have no funding or payout line paired with them, on any account. A PayPal row for them may not be imported yet.{/tr}</p>
+			<table class="table table-condensed">
+				<thead><tr><th>{tr}Date{/tr}</th><th>{tr}Account{/tr}</th><th>{tr}Description{/tr}</th><th class="text-right">{tr}Amount{/tr}</th></tr></thead>
+				<tbody>{foreach $bankUnmatched as $b}<tr><td>{$b.date|escape}</td><td>{$b.account|escape}</td><td>{$b.desc|escape}</td><td class="text-right">{$b.amount}</td></tr>{/foreach}</tbody>
+			</table>
+		{else}
+			<p>{tr}None.{/tr}</p>
+		{/if}
+			{/jstab}{/if}
 			{if $dueRows || $unrecRows || $canPlan}{jstab title="Unreconciled"}
 		{if $dueRows}
 			<h3>{tr}Due, not yet marked paid{/tr}</h3>

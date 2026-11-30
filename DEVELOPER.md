@@ -17,7 +17,7 @@ An account is its own content type, a pure `liberty_content` record whose title 
 |---|---|---|
 | `AccountsAccount` | `accountsaccount` | bank account: the bank's Type items, statement import |
 | `AccountsRent` | `accountsrent` | tenancy ledger (RENT, HB, PAY); not cash in hand |
-| `AccountsPaypal` | `accountspaypal` | PP_SALE, PP_PAYOUT, PP_OTHER; bank is master. Type exists, no importer yet |
+| `AccountsPaypal` | `accountspaypal` | PayPal's own ledger: PP_SALE, PP_BUY, PP_FUND, PP_REFUND, PP_PAYOUT, PP_OTHER; see PayPal |
 
 `AccountsAccount::loadFor( $contentId )` returns the right subclass. Content types register themselves
 when a class is first constructed; the installer's `registerContentObjects` is not consumed anywhere.
@@ -33,7 +33,7 @@ in a local scheme (`config/local/xref_schemes/`, applied from liberty's Local Sc
 - Groups: `general` (all three kinds), `transactions` (all three), `planned` (bank, rent).
 - `CONTACT` (all three); `OPENING`, `PLAN`, `BALANCE`, `UNREC` (bank, rent).
 - Statement-line items, `multiple=1`, 16 types: bank `DD BP CR VIS CTL DR TFR ATM OBP BANK_OTHER` (the
-  bank's own Type column; `CTL` is the bank's `)))`); rent `RENT HB PAY`; PayPal `PP_SALE PP_PAYOUT PP_OTHER`.
+  bank's own Type column; `CTL` is the bank's `)))`); rent `RENT HB PAY`; PayPal `PP_SALE PP_BUY PP_FUND PP_REFUND PP_PAYOUT PP_OTHER`.
 - `STMT` on `contactbusiness` (group `links`) and `contactperson` (group `contact`): a statement-text rule.
 - The file begins with `unset( $gBitInstaller->mPackages[ACCOUNTS_PKG_NAME]['defaults'] )`. The installer's
   cached `$gBitSystem` carries each package's seed list back on every page view, and
@@ -88,6 +88,7 @@ partial update passes `xref_id` and only the fields to change. `isset( $hash['xr
 - `suggest( $description )` — words up to the first one containing a digit or `*`, trailing ` -,:;/` stripped;
   the whole description if it starts with a number.
 - `rules()` — every live STMT row on a business or person contact, longest text first.
+- `ruleMatches( $text, $description, $item )` — a text of `WHOLE_WORD_MAX` (4) characters or fewer matches only as a whole word (letters/digits either side stop it); longer text matches anywhere; the text `SALE_RULE` (`@sale`) matches every line whose item is `PP_SALE` and ignores the wording.
 - `addRule( $contactId, $text )` — once per contact and text, case-insensitive.
 - `fill( ?$accountId, ?$rules, $replace )` — links lines whose html-decoded description contains a rule's text,
   case-insensitively, longest text wins. Only lines with no supplier unless `$replace`; a line already on the
@@ -119,6 +120,29 @@ negative flagged) and the combined total (`$f['balance']`). Balances noted by ha
 `AccountsPlan::occurrences()` there: lines on or before that day are `due` (one per planned line, shown on the
 account's Unreconciled tab), the rest are `coming` (the front page). Only the occurrence at the planned line's
 current due date can be marked paid (`movable`).
+
+## PayPal
+
+A PayPal account is a ledger of its own with its own balance, imported from PayPal's activity CSV (the "CSR" download or the older
+Download layout; `AccountsImport::parsePaypalCsv()`, on `import_statement.php` for a PayPal account). Every row that moves the balance is a
+line; rows with no money moved and rows PayPal did not complete are counted, not stored. `paypalItem()` decides the item from the
+description and the sign: `PP_SALE` (money in from a customer), `PP_BUY` (payment made), `PP_FUND` (a deposit from the bank or a card), `PP_REFUND`,
+`PP_PAYOUT` (withdrawal to a bank or card), `PP_OTHER` (holds, reversals, unknown descriptions, which the preview also lists). The line's `xkey`
+is the net; data: `gross`, `fee`, `net`, `txn` (PayPal's transaction id, the import key's source), `ref` (the reference transaction id it carries),
+`name` (the other party), `postage`, `balance` (PayPal's printed balance after the row, so `checkBalances()` shows a missing row). There is no
+opening balance: the ledger starts at nothing.
+
+PayPal spends its own balance before it asks the bank or card for the rest, so a payment may be paid wholly from balance, partly, or wholly
+funded. A funding line's `ref` names the payment or refund it paid for. `getStatementLines()` shows this as each line's `via` (a payment's share
+from PayPal's balance, a funding line's bank line, a bank line's payee), built in `addCrossReferences()`.
+
+`AccountsPaypalLink::run()` (called at the end of every import that adds lines, so either side arriving completes pairs) pairs each unpaired
+`PP_FUND` / `PP_PAYOUT` with an unpaired bank line that mentions PayPal: equal amount, opposite sign, the bank line dated from a day before to ten days
+after, one each, closest date first (`AccountsReconcile::match()` with `$pOpposite`). Both sides are noted in the line data: the PayPal line's
+`bank_line` / `bank_account`, the bank line's `paypal_line` and `payee` (read from the row `ref` points at; a refund is `refund to` / `refund from`).
+`AccountsSupplier::fill()` matches a rule's statement text against the payee as well as the bank's wording, so a bank line that only says PayPal can
+reach its supplier through the payee. A pair made by hand (the PayPal account's Unmatched tab) is the same, and a later run never touches a paired line.
+Vocabulary: the six `PP_*` items are in `admin/schema_inc.php`; an install made before `PP_FUND`, `PP_BUY` and `PP_REFUND` needs them from the local scheme.
 
 ## Unreconciled
 

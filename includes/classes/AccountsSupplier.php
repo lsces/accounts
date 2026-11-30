@@ -15,6 +15,23 @@ use Bitweaver\Liberty\LibertyXref;
 
 class AccountsSupplier {
 
+	/** A rule this short (or shorter) must match a whole word: "SQ" is a card-reader prefix, not the inside of "SQUARE". */
+	const WHOLE_WORD_MAX = 4;
+
+	/** A rule with this text matches every PayPal sale line, whatever its wording: it tags the sales to the contact that holds it (your own business). */
+	const SALE_RULE = '@sale';
+
+	/** Whether a rule's text matches a line: PayPal sales for the sale rule, otherwise the text anywhere (a whole word when the text is short). */
+	public static function ruleMatches( string $pText, string $pDescription, string $pItem = '' ): bool {
+		if( strcasecmp( $pText, self::SALE_RULE ) === 0 ) {
+			return $pItem === 'PP_SALE';
+		}
+		if( strlen( $pText ) <= self::WHOLE_WORD_MAX ) {
+			return (bool)preg_match( '/(?<![\p{L}\p{N}])'.preg_quote( $pText, '/' ).'(?![\p{L}\p{N}])/iu', $pDescription );
+		}
+		return stripos( $pDescription, $pText ) !== false;
+	}
+
 	/**
 	 * A first guess at the text to match from a line's description: the words up to the first one that holds a digit
 	 * or an asterisk, i.e. before the invoice number, phone number or reference. "Acmehost INV123" gives
@@ -106,9 +123,10 @@ class AccountsSupplier {
 		$todo = [];
 		while( $r = $rs->fetchRow() ) {
 			$data = !empty( $r['data'] ) ? ( json_decode( $r['data'], true ) ?: [] ) : [];
-			$desc = html_entity_decode( (string)( $data['description'] ?? '' ), ENT_QUOTES | ENT_HTML5 );
+			// the bank's own wording, and for a line paired with a PayPal payment the payee PayPal names (the bank only says PayPal)
+			$desc = html_entity_decode( trim( (string)( $data['description'] ?? '' ).' '.(string)( $data['payee'] ?? '' ) ), ENT_QUOTES | ENT_HTML5 );
 			foreach( $rules as $rule ) {
-				if( stripos( $desc, $rule['text'] ) !== false ) {
+				if( self::ruleMatches( $rule['text'], $desc, (string)$r['item'] ) ) {
 					if( (int)$r['xref'] !== $rule['contact_id'] ) {
 						$todo[] = [ $r, $rule['contact_id'] ];
 					}

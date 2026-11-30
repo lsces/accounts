@@ -488,10 +488,11 @@ class AccountsAccount extends LibertyContent {
 				ORDER BY x.`start_date`, x.`xorder`, x.`xref_id`",
 			[ (int)$this->mContentId ]
 		);
-		$ret = [];
+		$ret = $rowData = [];
 		while( $r = $rs->fetchRow() ) {
 			$d = ( new \DateTime( '@'.(int)$r['start_date'] ) )->setTimezone( $pTz );
 			$data = !empty( $r['data'] ) ? ( json_decode( $r['data'], true ) ?: [] ) : [];
+			$rowData[(int)$r['xref_id']] = $data;
 			$amount = bcadd( (string)$r['xkey'], '0', 2 );
 			$balance = bcadd( $balance, $amount, 2 );
 			// UK tax year: 6 April to 5 April.
@@ -510,9 +511,85 @@ class AccountsAccount extends LibertyContent {
 				'taxYear' => $startYear.'-'.substr( (string)( $startYear + 1 ), 2 ),
 				'supplier_id' => (int)$r['xref'],
 				'supplier'    => (string)$r['supplier'],
+				'via'         => '',
 			];
 		}
-		return $ret;
+		return $this->addCrossReferences( $ret, $rowData, $pTz );
+	}
+
+	/**
+	 * Fill each statement line's 'via': a short note of how it ties to the other side of a PayPal payment.
+	 * A bank line the PayPal ledger has been matched to says who was paid; a PayPal funding or payout line says which bank line carried the
+	 * money; a PayPal payment or refund paid out says how much of it came from PayPal's own balance, since PayPal spends its balance
+	 * before it asks the bank or card for the rest.
+	 *
+	 * @param  array<int,array> $pRows  statement lines
+	 * @param  array<int,array> $pData  each line's decoded data, by xref_id
+	 */
+	protected function addCrossReferences( array $pRows, array $pData, \DateTimeZone $pTz ): array {
+		if( $this instanceof AccountsPaypal ) {
+			$funded = $bankIds = [];
+			foreach( $pRows as $r ) {
+				$d = $pData[$r['xref_id']];
+				if( $r['item'] === 'PP_FUND' && !empty( $d['ref'] ) ) {
+					$funded[$d['ref']] = bcadd( $funded[$d['ref']] ?? '0', $r['amount'], 2 );
+				}
+				if( !empty( $d['bank_line'] ) ) {
+					$bankIds[(int)$d['bank_line']] = true;
+				}
+			}
+			$bankLabel = [];
+			if( $bankIds ) {
+				$rs = $this->mDb->query(
+					"SELECT x.`xref_id`, x.`start_date`, lc.`title` FROM `".BIT_DB_PREFIX."liberty_xref` x
+						INNER JOIN `".BIT_DB_PREFIX."liberty_content` lc ON lc.`content_id` = x.`content_id`
+						WHERE x.`xref_id` IN (".implode( ',', array_keys( $bankIds ) ).")"
+				);
+				while( $b = $rs->fetchRow() ) {
+					$bankLabel[(int)$b['xref_id']] = $b['title'].', '.( new \DateTime( '@'.(int)$b['start_date'] ) )->setTimezone( $pTz )->format( 'j M' );
+				}
+			}
+			foreach( $pRows as &$r ) {
+				$d = $pData[$r['xref_id']];
+				if( $r['item'] === 'PP_FUND' || $r['item'] === 'PP_PAYOUT' ) {
+					$r['via'] = !empty( $d['bank_line'] ) ? ( $r['item'] === 'PP_FUND' ? 'from ' : 'to ' ).( $bankLabel[(int)$d['bank_line']] ?? '?' ) : 'not matched to a bank line yet';
+				} elseif( ( $r['item'] === 'PP_BUY' || $r['item'] === 'PP_REFUND' ) && bccomp( $r['amount'], '0', 2 ) < 0 && !empty( $d['txn'] ) ) {
+					$paid = ltrim( $r['amount'], '-' );
+					$fund = $funded[$d['txn']] ?? '0';
+					$r['via'] = bccomp( $fund, '0', 2 ) <= 0 ? 'paid from PayPal balance'
+						: ( bccomp( $fund, $paid, 2 ) < 0 ? 'part from PayPal balance ('.bcsub( $paid, $fund, 2 ).'), '.$fund.' funded' : 'funded from the bank or card' );
+				}
+			}
+			unset( $r );
+		} else {
+			foreach( $pRows as &$r ) {
+				$d = $pData[$r['xref_id']];
+				if( !empty( $d['paypal_line'] ) ) {
+					$r['via'] = 'PayPal'.( !empty( $d['payee'] ) ? ': '.$d['payee'] : '' );
+				}
+			}
+			unset( $r );
+		}
+		return $pRows;
+	}
+
+	/**
+	 * Merge keys into one statement line's data (a null value removes the key), leaving the rest of it as it is.
+	 * For notes about a line that come from elsewhere, such as the PayPal side of a payment.
+	 */
+	public function setLineData( int $pXrefId, array $pAdd ): bool {
+		$r = $this->mDb->getRow(
+			"SELECT `item`, `data` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `xref_id` = ? AND `content_id` = ? AND `end_date` IS NULL AND `item` NOT IN (".self::NOT_LINES.")",
+			[ $pXrefId, (int)$this->mContentId ]
+		);
+		if( !$r ) {
+			return false;
+		}
+		$data = !empty( $r['data'] ) ? ( json_decode( $r['data'], true ) ?: [] ) : [];
+		foreach( $pAdd as $k => $v ) {
+			$v === null ? ( $data = array_diff_key( $data, [ $k => 1 ] ) ) : ( $data[$k] = $v );
+		}
+		return $this->storeRow( [ 'xref_id' => $pXrefId, 'content_id' => (int)$this->mContentId, 'item' => $r['item'], 'edit' => json_encode( $data ) ] );
 	}
 
 	/**

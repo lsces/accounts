@@ -44,6 +44,26 @@ if( $gBitUser->hasPermission( 'p_accounts_update' ) && !( $gContent instanceof A
 	die;
 }
 
+// A PayPal funding or payout line paired by hand with a bank line that mentions PayPal.
+if( $gContent instanceof AccountsPaypal && $gBitUser->hasPermission( 'p_accounts_update' ) && !empty( $_POST['link_paypal'] ) ) {
+	$ppId = (int)$_POST['link_paypal'];
+	$bankId = (int)( $_POST['bank'][$ppId] ?? 0 );
+	$ppLines = AccountsPaypalLink::paypalLines( $gContent );
+	$byTxn = $byId = [];
+	foreach( $ppLines as $l ) {
+		$byId[$l['xref_id']] = $l;
+		if( !empty( $l['data']['txn'] ) ) {
+			$byTxn[(string)$l['data']['txn']] = $l;
+		}
+	}
+	$bankById = array_column( array_filter( AccountsPaypalLink::bankLines(), fn( $b ) => !$b['linked'] ), null, 'xref_id' );
+	if( isset( $byId[$ppId], $bankById[$bankId] ) ) {
+		AccountsPaypalLink::link( $gContent, $byId[$ppId], $bankById[$bankId], $byTxn );
+	}
+	header( 'Location: '.ACCOUNTS_PKG_URL.'view_account.php?content_id='.(int)$gContent->mContentId );
+	die;
+}
+
 $all = $gContent->getStatementLines( $gBitUser->getUserTimezone() );
 $taxYears = array_values( array_unique( array_column( $all, 'taxYear' ) ) );
 rsort( $taxYears );
@@ -102,6 +122,31 @@ if( !( $gContent instanceof AccountsPaypal ) ) {
 	}
 	$gBitSmarty->assign( 'planNow', number_format( (float)$cur['amount'], 2 ) );
 }
+// PayPal ledger: what has no partner on the bank side yet, and the other way round.
+$ppUnmatched = $bankUnmatched = [];
+if( $gContent instanceof AccountsPaypal ) {
+	$tzp = $gBitUser->getUserTimezone();
+	$bankFree = array_values( array_filter( AccountsPaypalLink::bankLines(), fn( $b ) => !$b['linked'] ) );
+	foreach( AccountsPaypalLink::unlinkedPaypal( AccountsPaypalLink::paypalLines( $gContent ) ) as $l ) {
+		$cands = [];
+		foreach( $bankFree as $b ) {
+			$days = AccountsReconcile::daysBetween( $l['date'], $b['epoch'] );
+			if( $days >= -14 && $days <= 30 ) {   // a bank line can be dated well before PayPal's own record, as with a refund that was authorised first
+				$cands[] = [ 'xref_id' => $b['xref_id'], 'exact' => bccomp( $l['amount'], bcmul( $b['amount'], '-1', 2 ), 2 ) === 0,
+					'label' => $b['account'].'  '.( new \DateTime( '@'.$b['epoch'] ) )->setTimezone( $tzp )->format( 'j M' ).'  '.$b['desc'].'  '.number_format( (float)$b['amount'], 2 ) ];
+			}
+		}
+		usort( $cands, fn( $a, $b ) => (int)$b['exact'] <=> (int)$a['exact'] );
+		$ppUnmatched[] = [ 'xref_id' => $l['xref_id'], 'date' => ( new \DateTime( '@'.$l['date'] ) )->setTimezone( $tzp )->format( 'D j M Y' ), 'item' => $l['item'],
+			'name' => (string)( $l['data']['name'] ?? '' ), 'amount' => number_format( (float)$l['amount'], 2 ), 'cands' => array_slice( $cands, 0, 25 ) ];
+	}
+	foreach( $bankFree as $b ) {
+		$bankUnmatched[] = [ 'date' => ( new \DateTime( '@'.$b['epoch'] ) )->setTimezone( $tzp )->format( 'D j M Y' ), 'account' => $b['account'], 'desc' => $b['desc'], 'amount' => number_format( (float)$b['amount'], 2 ) ];
+	}
+}
+$gBitSmarty->assign( 'ppUnmatched',   $ppUnmatched );
+$gBitSmarty->assign( 'bankUnmatched', $bankUnmatched );
+$gBitSmarty->assign( 'isPaypalAcct',  $gContent instanceof AccountsPaypal );
 $gBitSmarty->assign( 'planRows',  $planRows );
 $gBitSmarty->assign( 'dueRows',   $dueRows );
 $gBitSmarty->assign( 'unrecRows', $unrecRows );
@@ -109,7 +154,7 @@ $gBitSmarty->assign( 'gContent',   $gContent );
 $gBitSmarty->assign( 'contactLink', $gContent->getContactLink() );
 $gBitSmarty->assign( 'canUpdate',  $gBitUser->hasPermission( 'p_accounts_update' ) );
 $gBitSmarty->assign( 'canPlan',    !( $gContent instanceof AccountsPaypal ) && $gBitUser->hasPermission( 'p_accounts_update' ) );
-$gBitSmarty->assign( 'canImport',  $gContent::GUID === AccountsAccount::GUID && $gBitUser->hasPermission( 'p_accounts_create' ) );
+$gBitSmarty->assign( 'canImport',  in_array( $gContent::GUID, [ AccountsAccount::GUID, AccountsPaypal::GUID ], true ) && $gBitUser->hasPermission( 'p_accounts_create' ) );
 $gBitSmarty->assign( 'filled',     (int)( $_REQUEST['filled'] ?? 0 ) );
 $gBitSmarty->assign( 'rows',       $rows );
 $gBitSmarty->assign( 'total',      $total );

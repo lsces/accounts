@@ -26,17 +26,20 @@ class AccountsReconcile {
 	 * @param  array<int,array> $pUnrec    AccountsAccount::getUnreconciled() rows
 	 * @param  array<int,array> $pLines    candidate lines: 'epoch', 'amount' and the field named by $pKeyField
 	 * @param  string           $pKeyField the field that identifies a line ('key' for lines read from a file, 'xref_id' for stored ones)
+	 * @param  bool             $pOpposite match an amount to its negative (money in on one side, out on the other: a PayPal deposit and the bank line that paid it)
+	 * @param  int              $pBefore   days before the row's date a line may be dated
+	 * @param  int              $pAfter    days after
 	 * @return array<int,array{unrec:int,line:string|int,days:int}>  one entry per pair, the unreconciled row's xref_id and the line's key
 	 */
-	public static function match( array $pUnrec, array $pLines, string $pKeyField = 'key' ): array {
+	public static function match( array $pUnrec, array $pLines, string $pKeyField = 'key', bool $pOpposite = false, int $pBefore = self::DAYS_BEFORE, int $pAfter = self::DAYS_AFTER ): array {
 		$pairs = [];
 		foreach( $pUnrec as $u ) {
 			foreach( $pLines as $i => $l ) {
-				if( bccomp( $u['amount'], $l['amount'], 2 ) !== 0 ) {
+				if( bccomp( $u['amount'], $pOpposite ? bcmul( $l['amount'], '-1', 2 ) : $l['amount'], 2 ) !== 0 ) {
 					continue;
 				}
 				$days = self::daysBetween( $u['date'], $l['epoch'] );
-				if( $days >= -self::DAYS_BEFORE && $days <= self::DAYS_AFTER ) {
+				if( $days >= -$pBefore && $days <= $pAfter ) {
 					$pairs[] = [ 'unrec' => $u['xref_id'], 'line' => $l[$pKeyField], 'days' => $days, 'order' => $i, 'u' => $u['date'] ];
 				}
 			}

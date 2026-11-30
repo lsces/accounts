@@ -106,8 +106,9 @@ foreach( [ 'accountsaccount', 'accountsrent' ] as $guid ) {
 
 // Statement-line types. The item IS the line's type; the direction of money is the sign of xkey, never the type.
 // Bank lines use the bank's own Type column (business and personal accounts share it); the rent account (its own
-// type) has rent charged, housing benefit and the tenant's payments; PayPal (bank is master) holds only sales
-// and where that money went. Row layout (xkey = signed amount, xkey_ext = import key, xref = counterparty
+// type) has rent charged, housing benefit and the tenant's payments; PayPal is a ledger of its own, with its own balance:
+// sales, payments made (from its balance or funded from the bank or a card), refunds, and what it paid back out, each
+// cross-referenced to the bank line that carried the money (see DEVELOPER.md). Row layout (xkey = signed amount, xkey_ext = import key, xref = counterparty
 // contact, data json): DEVELOPER.md. Item codes are C(20).
 $hint = '["amount","import_key","code","description","balance","treatment","claim","source","note","gross","fee","net","status"]';
 foreach( [ 'accountsaccount', 'accountsrent', 'accountspaypal' ] as $guid ) {
@@ -130,6 +131,9 @@ $lines = [
 	[ 'accountspaypal',  'PP_SALE',    'Sale received',           1 ],
 	[ 'accountspaypal',  'PP_PAYOUT',  'Paid out to bank',        2 ],
 	[ 'accountspaypal',  'PP_OTHER',   'Other PayPal transaction', 3 ],
+	[ 'accountspaypal',  'PP_FUND',    'Funded from bank or card', 4 ],
+	[ 'accountspaypal',  'PP_BUY',     'Payment made',            5 ],
+	[ 'accountspaypal',  'PP_REFUND',  'Refund',                  6 ],
 ];
 foreach( $lines as [ $guid, $item, $title, $sort ] ) {
 	$xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('$item','$guid','transactions','$title',1,$sort,3,'','key-json-text','$hint')";

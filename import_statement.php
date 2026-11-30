@@ -22,9 +22,10 @@ $gContent->load();
 if( !$gContent->isValid() ) {
 	$gBitSystem->fatalError( KernelTools::tra( 'No valid account specified.' ) );
 }
-if( $gContent::GUID !== AccountsAccount::GUID ) {
-	$gBitSystem->fatalError( KernelTools::tra( 'Statement import here is for bank accounts.' ) );
+if( $gContent::GUID !== AccountsAccount::GUID && $gContent::GUID !== AccountsPaypal::GUID ) {
+	$gBitSystem->fatalError( KernelTools::tra( 'Statement import here is for bank and PayPal accounts.' ) );
 }
+$isPaypal = $gContent instanceof AccountsPaypal;   // a PayPal activity file: only the sales are kept, see AccountsImport::parsePaypalCsv()
 
 $tz = $gBitUser->getUserTimezone();
 $files = [];   // name => csv text, from this upload or carried over from the preview
@@ -74,10 +75,19 @@ ksort( $files );
 
 $lines = [];
 $problems = [];
+$skipped = $unrecognised = [];
 foreach( $files as $name => $text ) {
-	$parsed = AccountsImport::parseBankCsv( $text, $name, $tz );
+	$parsed = $isPaypal ? AccountsImport::parsePaypalCsv( $text, $name, $tz ) : AccountsImport::parseBankCsv( $text, $name, $tz );
 	$errors = array_merge( $errors, $parsed['errors'] );
-	$problems = array_merge( $problems, AccountsImport::checkBalances( $parsed['lines'] ) );
+	$problems = array_merge( $problems, AccountsImport::checkBalances( $parsed['lines'] ) );   // PayPal prints a balance on every row, so a missing row shows
+	if( $isPaypal ) {
+		foreach( $parsed['skipped'] as $t => $n ) {
+			$skipped[$t] = ( $skipped[$t] ?? 0 ) + $n;
+		}
+		foreach( $parsed['check'] as $t => $n ) {
+			$unrecognised[$t] = ( $unrecognised[$t] ?? 0 ) + $n;
+		}
+	}
 	$lines = array_merge( $lines, $parsed['lines'] );
 }
 $lines = $lines ? AccountsImport::classify( $gContent, $lines ) : [];
@@ -103,7 +113,7 @@ if( !empty( $_POST['do_import'] ) && $lines ) {
 	// A first import into an account with no opening balance sets one, worked back from the first printed balance.
 	$hasLines = (bool)$gContent->mDb->getOne( "SELECT COUNT(*) FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` NOT IN (".AccountsAccount::NOT_LINES.")", [ (int)$gContent->mContentId ] );
 	$openingSet = null;
-	if( !$hasLines && !$gContent->getOpening() && ( $derived = AccountsImport::deriveOpening( $lines ) ) !== null && $gContent->storeOpening( $derived ) ) {
+	if( !$isPaypal && !$hasLines && !$gContent->getOpening() && ( $derived = AccountsImport::deriveOpening( $lines ) ) !== null && $gContent->storeOpening( $derived ) ) {
 		$openingSet = $derived;
 	}
 	$result = AccountsImport::store( $gContent, $lines );
@@ -147,6 +157,10 @@ $gBitSmarty->assign( 'files',      $files );
 $gBitSmarty->assign( 'pdfs',       $pdfs );
 $gBitSmarty->assign( 'lines',      $lines );
 $gBitSmarty->assign( 'newCount',   $newCount );
+$gBitSmarty->assign( 'isPaypal',   $isPaypal );
+$gBitSmarty->assign( 'itemCounts', array_count_values( array_column( array_filter( $lines, fn( $l ) => $l['new'] ), 'item' ) ) );
+$gBitSmarty->assign( 'skipped',    $skipped );
+$gBitSmarty->assign( 'unrecognised', $unrecognised );
 $gBitSmarty->assign( 'matchView',  $matchView );
 $gBitSmarty->assign( 'matchedLine', $matchedLine );
 $gBitSmarty->assign( 'stillUnmatched', $stillUnmatched );

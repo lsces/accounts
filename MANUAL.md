@@ -71,6 +71,13 @@ On an account's page, each line has a **Set** (or **Change**) button:
 How matching works: capitals do not matter; if several texts match one line the longest wins; without
 Replace a line that already has a supplier is never changed, so a choice you made by hand stays.
 
+Short texts (four letters or fewer, such as `SQ` or `EB`) match only as a whole word, so `SQ` finds `SQ *COFFEE` but not `SQUARE`.
+Longer texts match anywhere in the line.
+
+**Your own sales.** Give the contact that stands for your own business the statement text `@sale`. Every PayPal sale line is then
+linked to it, whatever the wording, and the customer's name stays on the line. Bank-side sales (transfers, cheques) use ordinary
+statement text as above.
+
 Cash withdrawals are best given a *Cash* contact with the text that starts every cash-machine line on your statement (for example `CASH`). Anything business that is
 bought with cash will not be traceable, so pay for business items by card.
 
@@ -111,6 +118,24 @@ noted balances it can check against a printed balance for the same day. Importin
 matched transactions by itself. One the import could not pair stays on the tab; pick its statement line from the
 list beside it and press the tick to match it by hand, or use the bin if it was marked paid by mistake.
 
+## PayPal
+
+Make a **PayPal** account (kind PayPal) and import PayPal's activity CSV on it with the **Import statements** icon. PayPal is a ledger with
+its own balance, so every row that moves it is kept: sales, payments made, deposits from the bank or a card, refunds, and what it paid back
+out. The preview shows the new lines by type and checks PayPal's printed balance against them, so a missing row shows.
+
+PayPal spends its own balance first and only then asks the bank or card for the rest, so a payment can be wholly, partly or not at all funded
+from the bank. Each payment line says which: "paid from PayPal balance", "part from PayPal balance (3.40), 6.60 funded" or "funded from the bank
+or card". A refund you have to pay out when PayPal has already spent the money is funded from the bank the same way.
+
+The import then pairs each deposit and payout with the bank line that carried it (the same amount, dated from a day before to ten days after,
+on either bank account). The pair is noted on both sides: the PayPal line says which bank line, and the bank line says who was really paid ("PayPal:
+a supplier's name"). If a bank line only says PayPal, that name is what you can use to set its supplier, and a supplier's statement text can match
+it. Importing a bank statement later pairs whatever it can, so the order you import in does not matter.
+
+The PayPal account's **Unmatched** tab lists deposits and payouts with no bank line yet (often because the bank statement is not imported yet) and
+bank lines naming PayPal with no PayPal line. Pair one by hand from the list beside it if it will not pair by itself.
+
 ## Rent accounts
 
 A rent account is a tenancy ledger: rent charged, housing benefit and payments made, rolling on year to
@@ -119,5 +144,4 @@ of it, and by default is not counted as cash.
 
 ## Not built yet
 
-- PayPal statement import (the PayPal account kind exists).
 - Treatment of each line (income, expense, transfer, not claimed) and the year-end report for the return.
