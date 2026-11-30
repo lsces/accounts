@@ -90,6 +90,15 @@ foreach( $files as $name => $text ) {
 	}
 	$lines = array_merge( $lines, $parsed['lines'] );
 }
+// A line type that is not registered for this kind of account cannot be stored (the lines would be dropped); say so before anything is read in.
+if( $lines ) {
+	$known = $gContent->mDb->getCol( "SELECT `item` FROM `".BIT_DB_PREFIX."liberty_xref_item` WHERE `content_type_guid` = ?", [ $gContent->mContentTypeGuid ] ) ?: [];
+	$missing = array_values( array_diff( array_unique( array_column( $lines, 'item' ) ), $known ) );
+	if( $missing ) {
+		$errors[] = 'Line types not set up on this site yet: '.implode( ', ', $missing ).'. Apply the accounts Local Scheme in the Liberty admin (Local Scheme page), then import again. Nothing has been imported.';
+		$lines = [];
+	}
+}
 $lines = $lines ? AccountsImport::classify( $gContent, $lines ) : [];
 $newCount = count( array_filter( $lines, fn( $l ) => $l['new'] ) );
 
