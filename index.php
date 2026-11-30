@@ -68,6 +68,8 @@ $forecast = [];
 $counts = [];   // account content_id => [ due (planned, not yet marked paid), awaiting (marked paid, not on a statement) ]
 $balances = [];
 $startBalance = '0';
+$cashStart = [];    // cash account content_id => its balance now, raw
+$cashCols = [];     // the cash accounts, one balance column each in the forecast
 $hasPlan = false;
 foreach( $accounts as $a ) {
 	if( $a['content_type_guid'] === AccountsPaypal::GUID ) {
@@ -79,6 +81,8 @@ foreach( $accounts as $a ) {
 	$isCash = $acct->isCash();
 	if( $isCash ) {
 		$startBalance = bcadd( $startBalance, $cur['amount'], 2 );
+		$cashStart[(int)$a['content_id']] = $cur['amount'];
+		$cashCols[] = [ 'account_id' => (int)$a['content_id'], 'title' => $a['title'] ];
 	}
 	$balances[] = [ 'cash' => $isCash, 'account_id' => (int)$a['content_id'], 'title' => $a['title'], 'amount' => number_format( (float)$cur['amount'], 2 ),
 		'as_at' => $cur['as_at'] ? ( new \DateTime( '@'.$cur['as_at'] ) )->setTimezone( $tz )->format( 'j M' ) : '', 'source' => $cur['source'] ];
@@ -93,12 +97,19 @@ foreach( $accounts as $a ) {
 }
 usort( $forecast, fn( $x, $y ) => $x['when'] <=> $y['when'] ?: $x['xref_id'] <=> $y['xref_id'] );
 $running = $startBalance;
+$each = $cashStart;   // each account's own running balance, so moving money between accounts can be seen coming
 foreach( $forecast as &$f ) {
 	$running = bcadd( $running, $f['amount'], 2 );
+	$each[$f['account_id']] = bcadd( $each[$f['account_id']], $f['amount'], 2 );
+	$f['bal'] = [];
+	foreach( $each as $id => $v ) {
+		$f['bal'][$id] = [ 'v' => number_format( (float)$v, 2 ), 'neg' => bccomp( $v, '0', 2 ) < 0 ];
+	}
 	$f['date']    = ( new \DateTime( '@'.$f['when'] ) )->setTimezone( $tz )->format( 'D j M' );
 	$f['out']     = bccomp( $f['amount'], '0', 2 ) < 0 ? number_format( (float)ltrim( $f['amount'], '-' ), 2 ) : '';
 	$f['in']      = bccomp( $f['amount'], '0', 2 ) > 0 ? number_format( (float)$f['amount'], 2 ) : '';
 	$f['balance'] = number_format( (float)$running, 2 );
+	$f['negTotal'] = bccomp( $running, '0', 2 ) < 0;
 }
 unset( $f );
 $totalOut = $totalIn = '0';
@@ -113,6 +124,10 @@ $gBitSmarty->assign( 'totalOut', number_format( (float)$totalOut, 2 ) );
 $gBitSmarty->assign( 'totalIn',  number_format( (float)$totalIn, 2 ) );
 $gBitSmarty->assign( 'spare',    number_format( (float)bcsub( $totalIn, $totalOut, 2 ), 2 ) );
 $gBitSmarty->assign( 'balances', $balances );
+$gBitSmarty->assign( 'cashCols', $cashCols );
+$gBitSmarty->assign( 'spanFoot',  count( $cashCols ) + 2 );    // the columns after Paid in, in the Total row
+$gBitSmarty->assign( 'spanSpare', count( $cashCols ) + 6 );    // the label of the Spare row
+$gBitSmarty->assign( 'opening',  array_column( array_filter( $balances, fn( $b ) => $b['cash'] ), null, 'account_id' ) );
 $gBitSmarty->assign( 'canNote',  $gBitUser->hasPermission( 'p_accounts_update' ) );
 
 $gBitSmarty->assign( 'forecast',     $forecast );

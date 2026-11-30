@@ -112,8 +112,9 @@ reports. `adjust` shifts the day shown to the working day before/after; the repe
 nominal date. England and Wales bank holidays are computed (Easter, May and August Mondays, substitutes); a
 one-off extra holiday is not known.
 
-Front page (`index.php`, `list_accounts.tpl`): next 28 days across cash accounts, one row per occurrence, balance
-carried from `getCurrentBalance()`. Balances noted by hand are `BALANCE` rows. Each account's list starts at
+Front page (`index.php`, `list_accounts.tpl`): next 28 days across cash accounts, one row per occurrence, an opening-balance row
+first (each account's `getCurrentBalance()` and its date), then a running balance per cash account (`$f['bal'][account_id]`,
+negative flagged) and the combined total (`$f['balance']`). Balances noted by hand are `BALANCE` rows. Each account's list starts at
 `forecastFrom()`, the day after its balance's date (a noted balance includes its own day); `getDueAndComing()` splits
 `AccountsPlan::occurrences()` there: lines on or before that day are `due` (one per planned line, shown on the
 account's Unreconciled tab), the rest are `coming` (the front page). Only the occurrence at the planned line's

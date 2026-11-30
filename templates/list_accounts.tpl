@@ -6,24 +6,29 @@
 	<div class="body">
 		<h2>{tr}Next{/tr} {$days} {tr}days{/tr}</h2>
 		{if $forecast}
-			<p class="help-block">{tr}Planned lines still to come across the bank accounts, each from the day after that account's balance. The balance starts from where the accounts stand together:{/tr} {$startBalance}. {tr}Press the tick when one has been paid: it becomes a transaction on the account waiting for its statement line.{/tr}</p>
+			<p class="help-block">{tr}Planned lines still to come across the bank accounts, each from the day after that account's balance. Each cash account has its own balance column, so you can see when one needs topping up from another, with the total at the end. They start from where each account stands:{/tr} {$startBalance} {tr}together.{/tr} {tr}Press the tick when one has been paid: it becomes a transaction on the account waiting for its statement line.{/tr}</p>
 			<table class="table table-condensed table-striped">
-				<thead><tr><th>{tr}Due{/tr}</th><th>{tr}Account{/tr}</th><th>{tr}What{/tr}</th><th>{tr}Repeat{/tr}</th><th class="text-right">{tr}Paid out{/tr}</th><th class="text-right">{tr}Paid in{/tr}</th><th class="text-right">{tr}Balance{/tr}</th><th></th></tr></thead>
+				<thead><tr><th>{tr}Due{/tr}</th><th>{tr}Account{/tr}</th><th>{tr}What{/tr}</th><th>{tr}Repeat{/tr}</th><th class="text-right">{tr}Paid out{/tr}</th><th class="text-right">{tr}Paid in{/tr}</th>{foreach $cashCols as $c}<th class="text-right">{$c.title|escape}</th>{/foreach}<th class="text-right">{tr}Total{/tr}</th><th></th></tr></thead>
 				<tbody>
+					<tr class="info">
+						<td colspan="6"><strong>{tr}Opening balance{/tr}</strong> <small>{tr}(each account as at its own balance date){/tr}</small></td>
+						{foreach $cashCols as $c}<td class="text-right">{$opening[$c.account_id].amount}{if $opening[$c.account_id].as_at}<br /><small>{$opening[$c.account_id].as_at}{if $opening[$c.account_id].source == 'noted'} ({tr}noted{/tr}){/if}</small>{/if}</td>{/foreach}
+						<td class="text-right">{$startBalance}</td><td></td>
+					</tr>
 					{foreach $forecast as $f}
 						<tr>
 							<td>{$f.date|escape}</td>
 							<td><a href="{$smarty.const.ACCOUNTS_PKG_URL}view_account.php?content_id={$f.account_id}">{$f.account|escape}</a></td>
 							<td>{$f.description|escape}{if $f.via == 'paypal'} <small>(PayPal)</small>{/if}</td>
 							<td><a href="{$smarty.const.ACCOUNTS_PKG_URL}plan.php?content_id={$f.account_id}&amp;xref_id={$f.xref_id}" title="{tr}Edit this planned line{/tr}">{if $f.repeat}{$f.repeat|escape}{else}{tr}once{/tr}{/if}</a></td>
-							<td class="text-right">{$f.out}</td><td class="text-right">{$f.in}</td><td class="text-right">{$f.balance}</td>
+							<td class="text-right">{$f.out}</td><td class="text-right">{$f.in}</td>{foreach $cashCols as $c}<td class="text-right{if $f.bal[$c.account_id].neg} text-danger{/if}">{$f.bal[$c.account_id].v}</td>{/foreach}<td class="text-right{if $f.negTotal} text-danger{/if}">{$f.balance}</td>
 							<td class="text-right">{if $canNote && $f.movable}{form class="form-inline" style="display:inline"}<input type="hidden" name="account_id" value="{$f.account_id}" /><input type="hidden" name="days" value="{$days}" /><button type="submit" class="btn btn-link btn-xs" name="mark_paid" value="{$f.xref_id}" title="{tr}Paid: add it to the account as a transaction awaiting its statement line{/tr}">{biticon ipackage="icons" iname="dialog-ok-apply" iexplain="Mark paid"}</button>{/form}{/if}</td>
 						</tr>
 					{/foreach}
 				</tbody>
 				<tfoot>
-					<tr><th colspan="4">{tr}Total{/tr}</th><th class="text-right">{$totalOut}</th><th class="text-right">{$totalIn}</th><th colspan="2"></th></tr>
-					<tr><th colspan="6">{tr}Spare (paid in less paid out){/tr}</th><th class="text-right">{$spare}</th><th></th></tr>
+					<tr><th colspan="4">{tr}Total{/tr}</th><th class="text-right">{$totalOut}</th><th class="text-right">{$totalIn}</th><th colspan="{$spanFoot}"></th></tr>
+					<tr><th colspan="{$spanSpare}">{tr}Spare (paid in less paid out){/tr}</th><th class="text-right">{$spare}</th><th></th></tr>
 				</tfoot>
 			</table>
 		{else}

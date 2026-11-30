@@ -10,8 +10,9 @@ Everything needs a login. By default only an administrator can see or change any
 
 The front page (**Accounts** in the menu) shows, from top to bottom:
 
-- **Next 28 days** — the planned payments and receipts still to come across your bank accounts, with a running
-  balance. Each account's list starts the day after the balance it is held at (a balance you noted today already
+- **Next 28 days** — the planned payments and receipts still to come across your bank accounts. An opening
+  balance line comes first, then one balance column for each cash account (so you can see when one needs topping
+  up from another; a balance below nothing is red) and the combined total last. Each account's list starts the day after the balance it is held at (a balance you noted today already
   includes today). Press the tick on a line when it has been paid: it becomes a transaction on that account
   waiting for its statement line. The foot gives total paid out, total paid in and what is spare.
 - **Balances** — each account's balance, and where it came from (last statement line, a balance you noted,
