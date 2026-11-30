@@ -33,10 +33,21 @@ if( !empty( $_POST['note_balance'] ) && $gBitUser->hasPermission( 'p_accounts_up
 	die;
 }
 
+// A planned payment has been paid: it becomes a transaction awaiting its statement line, and the planned line rolls on.
+if( !empty( $_POST['mark_paid'] ) && $gBitUser->hasPermission( 'p_accounts_update' ) ) {
+	$paidOn = AccountsAccount::loadFor( (int)( $_POST['account_id'] ?? 0 ) );
+	$paidOn->load();
+	if( $paidOn->isValid() && !( $paidOn instanceof AccountsPaypal ) ) {
+		$paidOn->markPaid( (int)$_POST['mark_paid'], $gBitUser->getUserTimezone() );
+	}
+	header( 'Location: '.ACCOUNTS_PKG_URL.'index.php'.( !empty( $_POST['days'] ) ? '?days='.(int)$_POST['days'] : '' ) );
+	die;
+}
+
 $accounts = $gBitDb->getAll(
 	"SELECT lc.`content_id`, lc.`title`, lc.`content_type_guid`,
 			( SELECT COUNT(*) FROM `".BIT_DB_PREFIX."liberty_xref` x
-				WHERE x.`content_id` = lc.`content_id` AND x.`item` NOT IN ('CONTACT','OPENING','PLAN','BALANCE') AND x.`end_date` IS NULL ) AS txn_count,
+				WHERE x.`content_id` = lc.`content_id` AND x.`item` NOT IN (".AccountsAccount::NOT_LINES.") AND x.`end_date` IS NULL ) AS txn_count,
 			( SELECT FIRST 1 c.`title` FROM `".BIT_DB_PREFIX."liberty_xref` l
 				JOIN `".BIT_DB_PREFIX."liberty_content` c ON ( c.`content_id` = l.`xref` )
 				WHERE l.`content_id` = lc.`content_id` AND l.`item` = 'CONTACT' AND l.`end_date` IS NULL ) AS contact_title
@@ -46,13 +57,15 @@ $accounts = $gBitDb->getAll(
 	[ AccountsAccount::GUID, AccountsPaypal::GUID, AccountsRent::GUID ]
 );
 
-// The next month: every planned line due in the window across the bank accounts, a repeating line once per occurrence,
-// with the combined balance carried on from where the statements leave it.
+// The next month: every planned line still to come in the window across the bank accounts, a repeating line once per occurrence,
+// with the combined balance carried on from the balance each account is held at. That balance already includes its own day, so an
+// account's list starts the day after it; planned lines dated on or before that day are not here but on the account's Unreconciled
+// tab, to be marked paid by hand (see AccountsAccount::getDueAndComing()).
 $tz = $gBitUser->getUserTimezone();
 $days = max( 7, min( 120, (int)( $_REQUEST['days'] ?? 28 ) ) );
-$from = ( new \DateTime( 'today', $tz ) )->getTimestamp();
 $to   = ( new \DateTime( 'today', $tz ) )->modify( '+'.$days.' days' )->getTimestamp();   // exclusive: 28 days is four weeks
 $forecast = [];
+$counts = [];   // account content_id => [ due (planned, not yet marked paid), awaiting (marked paid, not on a statement) ]
 $balances = [];
 $startBalance = '0';
 $hasPlan = false;
@@ -69,9 +82,13 @@ foreach( $accounts as $a ) {
 	}
 	$balances[] = [ 'cash' => $isCash, 'account_id' => (int)$a['content_id'], 'title' => $a['title'], 'amount' => number_format( (float)$cur['amount'], 2 ),
 		'as_at' => $cur['as_at'] ? ( new \DateTime( '@'.$cur['as_at'] ) )->setTimezone( $tz )->format( 'j M' ) : '', 'source' => $cur['source'] ];
-	foreach( $isCash ? AccountsPlan::occurrences( $acct->getPlanned(), $from, $to, $tz ) : [] as $o ) {
-		$hasPlan = true;
-		$forecast[] = $o + [ 'account' => $a['title'], 'account_id' => (int)$a['content_id'] ];
+	if( $isCash ) {
+		$split = $acct->getDueAndComing( $to, $tz );
+		$counts[(int)$a['content_id']] = [ 'due' => count( $split['due'] ), 'awaiting' => count( $acct->getUnreconciled() ) ];
+		foreach( $split['coming'] as $o ) {
+			$hasPlan = true;
+			$forecast[] = $o + [ 'account' => $a['title'], 'account_id' => (int)$a['content_id'] ];
+		}
 	}
 }
 usort( $forecast, fn( $x, $y ) => $x['when'] <=> $y['when'] ?: $x['xref_id'] <=> $y['xref_id'] );
@@ -103,6 +120,7 @@ $gBitSmarty->assign( 'hasPlan',      $hasPlan );
 $gBitSmarty->assign( 'days',         $days );
 $gBitSmarty->assign( 'startBalance', number_format( (float)$startBalance, 2 ) );
 $gBitSmarty->assign( 'accounts', $accounts );
+$gBitSmarty->assign( 'counts',   $counts );
 $gBitSmarty->assign( 'canCreate', $gBitUser->hasPermission( 'p_accounts_create' ) );
 
 $gBitSystem->display( 'bitpackage:accounts/list_accounts.tpl', KernelTools::tra( 'Accounts' ) );

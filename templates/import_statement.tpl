@@ -6,7 +6,7 @@
 	<div class="body">
 		{formfeedback error=$errors}
 		{if $result}
-			<p class="alert alert-success">{tr}Added{/tr} {$result.added} {tr}transactions{/tr}{if $result.failed}, {$result.failed} {tr}failed{/tr}{/if}.{if $result.linked} {$result.linked} {tr}linked to suppliers{/tr}.{/if}{if $result.opening !== null} {tr}Opening balance set to{/tr} {$result.opening|escape}.{/if} <a href="{$smarty.const.ACCOUNTS_PKG_URL}view_account.php?content_id={$gContent->mContentId}">{tr}View the statement{/tr}</a></p>
+			<p class="alert alert-success">{tr}Added{/tr} {$result.added} {tr}transactions{/tr}{if $result.failed}, {$result.failed} {tr}failed{/tr}{/if}.{if $result.linked} {$result.linked} {tr}linked to suppliers{/tr}.{/if}{if $result.reconciled} {$result.reconciled} {tr}unreconciled transactions matched to statement lines{/tr}.{/if}{if $result.opening !== null} {tr}Opening balance set to{/tr} {$result.opening|escape}.{/if} <a href="{$smarty.const.ACCOUNTS_PKG_URL}view_account.php?content_id={$gContent->mContentId}">{tr}View the statement{/tr}</a></p>
 		{/if}
 
 		{if $lines}
@@ -20,6 +20,22 @@
 			{else}
 				<p class="alert alert-success">{tr}Printed balances reconcile with the lines.{/tr}</p>
 			{/if}
+			{if $matchView}
+				<h3>{tr}Matched to transactions you marked paid{/tr}</h3>
+				<p class="help-block">{tr}Same amount, dated close to the day it was paid. Importing adds the statement line and clears the transaction; nothing here changes your balance.{/tr}</p>
+				<table class="table table-condensed">
+					<thead><tr><th>{tr}Marked paid{/tr}</th><th>{tr}What{/tr}</th><th>{tr}Statement date{/tr}</th><th>{tr}Statement line{/tr}</th><th class="text-right">{tr}Amount{/tr}</th></tr></thead>
+					<tbody>{foreach $matchView as $m}<tr><td>{$m.paid|escape}</td><td>{$m.what|escape}</td><td>{$m.date|escape}{if $m.days != 0} <small>({if $m.days > 0}+{/if}{$m.days} {tr}days{/tr})</small>{/if}</td><td>{$m.desc|escape}</td><td class="text-right">{$m.amount|escape}</td></tr>{/foreach}</tbody>
+				</table>
+			{/if}
+			{if $stillUnmatched > 0}<p class="alert alert-info">{$stillUnmatched} {tr}transaction(s) marked paid are not on this statement yet and stay on the account's Unreconciled tab.{/tr}</p>{/if}
+			{if $noteCheck}
+				<h3>{tr}Balances you noted, against the statement{/tr}</h3>
+				<table class="table table-condensed">
+					<thead><tr><th>{tr}Day{/tr}</th><th class="text-right">{tr}Noted{/tr}</th><th class="text-right">{tr}Statement{/tr}</th><th></th></tr></thead>
+					<tbody>{foreach $noteCheck as $c}<tr><td>{$c.date|escape}</td><td class="text-right">{$c.noted|escape}</td><td class="text-right">{$c.printed|escape}</td><td>{if $c.diff == 0}<span class="text-success">{tr}agrees{/tr}</span>{else}<span class="text-warning">{tr}differs by{/tr} {$c.diff|escape}</span>{/if}</td></tr>{/foreach}</tbody>
+				</table>
+			{/if}
 			{if $otherTypes}
 				<p class="alert alert-info">{tr}Types with no item of their own, filed as Other bank transaction:{/tr} {foreach $otherTypes as $t}<code>{$t|escape}</code> {/foreach}</p>
 			{/if}
@@ -30,7 +46,7 @@
 						<tr{if !$l.new} class="text-muted"{/if}>
 							<td>{$l.date|escape}</td><td>{$l.type|escape}</td><td>{$l.desc|escape}</td>
 							<td class="text-right">{$l.amount|escape}</td>
-							<td>{if $l.new}{tr}new{/tr}{else}{tr}held{/tr}{/if}</td>
+							<td>{if $l.new}{tr}new{/tr}{if isset($matchedLine[$l.key])} <small>{tr}clears{/tr}: {$matchedLine[$l.key]|escape}</small>{/if}{else}{tr}held{/tr}{/if}</td>
 						</tr>
 					{/foreach}
 				</tbody>

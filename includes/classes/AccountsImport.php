@@ -126,7 +126,7 @@ class AccountsImport {
 	public static function classify( AccountsAccount $pAccount, array $pLines ): array {
 		$have = [];
 		$rs = $pAccount->mDb->query(
-			"SELECT `xkey_ext` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` NOT IN ('CONTACT','OPENING','PLAN','BALANCE') AND `xkey_ext` IS NOT NULL",
+			"SELECT `xkey_ext` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` NOT IN (".AccountsAccount::NOT_LINES.") AND `xkey_ext` IS NOT NULL",
 			[ (int)$pAccount->mContentId ]
 		);
 		while( $r = $rs->fetchRow() ) {
@@ -142,11 +142,11 @@ class AccountsImport {
 	/**
 	 * Store the new lines on the account. Each is its own row; one failing is counted and reported, the rest still go in.
 	 *
-	 * @return array{added:int,failed:int,errors:string[]}
+	 * @return array{added:int,failed:int,linked:int,errors:string[],ids:array<string,int>}  ids = the new row's xref_id by import key
 	 */
 	public static function store( AccountsAccount $pAccount, array $pLines ): array {
 		$added = $failed = 0;
-		$errors = [];
+		$errors = $ids = [];
 		$order = (int)$pAccount->mDb->getOne(
 			"SELECT MAX(`xorder`) FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ?",
 			[ (int)$pAccount->mContentId ]
@@ -177,6 +177,7 @@ class AccountsImport {
 			];
 			if( $xref->store( $hash ) ) {
 				$added++;
+				$ids[$l['key']] = (int)$xref->mXrefId;
 			} else {
 				$failed++;
 				$errors = array_merge( $errors, array_map( 'strval', $xref->mErrors ) );
@@ -184,6 +185,6 @@ class AccountsImport {
 		}
 		// Link the new lines to suppliers the contacts' statement text already recognises.
 		$linked = $added ? AccountsSupplier::fill( (int)$pAccount->mContentId ) : 0;
-		return [ 'added' => $added, 'failed' => $failed, 'linked' => $linked, 'errors' => array_values( array_unique( $errors ) ) ];
+		return [ 'added' => $added, 'failed' => $failed, 'linked' => $linked, 'errors' => array_values( array_unique( $errors ) ), 'ids' => $ids ];
 	}
 }

@@ -6,23 +6,24 @@
 	<div class="body">
 		<h2>{tr}Next{/tr} {$days} {tr}days{/tr}</h2>
 		{if $forecast}
-			<p class="help-block">{tr}Planned lines across the bank accounts. The balance starts from where the statements leave the accounts together:{/tr} {$startBalance}</p>
+			<p class="help-block">{tr}Planned lines still to come across the bank accounts, each from the day after that account's balance. The balance starts from where the accounts stand together:{/tr} {$startBalance}. {tr}Press the tick when one has been paid: it becomes a transaction on the account waiting for its statement line.{/tr}</p>
 			<table class="table table-condensed table-striped">
-				<thead><tr><th>{tr}Due{/tr}</th><th>{tr}Account{/tr}</th><th>{tr}What{/tr}</th><th>{tr}Repeat{/tr}</th><th class="text-right">{tr}Paid out{/tr}</th><th class="text-right">{tr}Paid in{/tr}</th><th class="text-right">{tr}Balance{/tr}</th></tr></thead>
+				<thead><tr><th>{tr}Due{/tr}</th><th>{tr}Account{/tr}</th><th>{tr}What{/tr}</th><th>{tr}Repeat{/tr}</th><th class="text-right">{tr}Paid out{/tr}</th><th class="text-right">{tr}Paid in{/tr}</th><th class="text-right">{tr}Balance{/tr}</th><th></th></tr></thead>
 				<tbody>
 					{foreach $forecast as $f}
-						<tr{if $f.overdue} class="warning"{/if}>
-							<td>{$f.date|escape}{if $f.overdue} <small>{tr}overdue{/tr}</small>{/if}</td>
+						<tr>
+							<td>{$f.date|escape}</td>
 							<td><a href="{$smarty.const.ACCOUNTS_PKG_URL}view_account.php?content_id={$f.account_id}">{$f.account|escape}</a></td>
 							<td>{$f.description|escape}{if $f.via == 'paypal'} <small>(PayPal)</small>{/if}</td>
 							<td><a href="{$smarty.const.ACCOUNTS_PKG_URL}plan.php?content_id={$f.account_id}&amp;xref_id={$f.xref_id}" title="{tr}Edit this planned line{/tr}">{if $f.repeat}{$f.repeat|escape}{else}{tr}once{/tr}{/if}</a></td>
 							<td class="text-right">{$f.out}</td><td class="text-right">{$f.in}</td><td class="text-right">{$f.balance}</td>
+							<td class="text-right">{if $canNote && $f.movable}{form class="form-inline" style="display:inline"}<input type="hidden" name="account_id" value="{$f.account_id}" /><input type="hidden" name="days" value="{$days}" /><button type="submit" class="btn btn-link btn-xs" name="mark_paid" value="{$f.xref_id}" title="{tr}Paid: add it to the account as a transaction awaiting its statement line{/tr}">{biticon ipackage="icons" iname="dialog-ok-apply" iexplain="Mark paid"}</button>{/form}{/if}</td>
 						</tr>
 					{/foreach}
 				</tbody>
 				<tfoot>
-					<tr><th colspan="4">{tr}Total{/tr}</th><th class="text-right">{$totalOut}</th><th class="text-right">{$totalIn}</th><th></th></tr>
-					<tr><th colspan="6">{tr}Spare (paid in less paid out){/tr}</th><th class="text-right">{$spare}</th></tr>
+					<tr><th colspan="4">{tr}Total{/tr}</th><th class="text-right">{$totalOut}</th><th class="text-right">{$totalIn}</th><th colspan="2"></th></tr>
+					<tr><th colspan="6">{tr}Spare (paid in less paid out){/tr}</th><th class="text-right">{$spare}</th><th></th></tr>
 				</tfoot>
 			</table>
 		{else}
@@ -51,7 +52,7 @@
 		{if $accounts}
 			<table class="table table-condensed table-striped">
 				<thead>
-					<tr><th>{tr}Account{/tr}</th><th>{tr}Kind{/tr}</th><th>{tr}Contact{/tr}</th><th>{tr}Transactions{/tr}</th></tr>
+					<tr><th>{tr}Account{/tr}</th><th>{tr}Kind{/tr}</th><th>{tr}Contact{/tr}</th><th>{tr}Transactions{/tr}</th><th>{tr}Due, to confirm{/tr}</th><th>{tr}Awaiting statement{/tr}</th></tr>
 				</thead>
 				<tbody>
 					{foreach $accounts as $a}
@@ -60,6 +61,8 @@
 							<td>{if $a.content_type_guid == 'accountspaypal'}{tr}PayPal{/tr}{elseif $a.content_type_guid == 'accountsrent'}{tr}Rent{/tr}{else}{tr}Bank{/tr}{/if}</td>
 							<td>{$a.contact_title|escape}</td>
 							<td>{$a.txn_count|escape}</td>
+							<td>{if !empty($counts[$a.content_id].due)}<a href="{$smarty.const.ACCOUNTS_PKG_URL}view_account.php?content_id={$a.content_id|escape}">{$counts[$a.content_id].due}</a>{/if}</td>
+							<td>{if !empty($counts[$a.content_id].awaiting)}<a href="{$smarty.const.ACCOUNTS_PKG_URL}view_account.php?content_id={$a.content_id|escape}">{$counts[$a.content_id].awaiting}</a>{/if}</td>
 						</tr>
 					{/foreach}
 				</tbody>

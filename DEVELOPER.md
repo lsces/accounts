@@ -31,7 +31,7 @@ The whole vocabulary is in the package install, so a clean install is complete. 
 in a local scheme (`config/local/xref_schemes/`, applied from liberty's Local Scheme page).
 
 - Groups: `general` (all three kinds), `transactions` (all three), `planned` (bank, rent).
-- `CONTACT` (all three); `OPENING`, `PLAN`, `BALANCE` (bank, rent).
+- `CONTACT` (all three); `OPENING`, `PLAN`, `BALANCE`, `UNREC` (bank, rent).
 - Statement-line items, `multiple=1`, 16 types: bank `DD BP CR VIS CTL DR TFR ATM OBP BANK_OTHER` (the
   bank's own Type column; `CTL` is the bank's `)))`); rent `RENT HB PAY`; PayPal `PP_SALE PP_PAYOUT PP_OTHER`.
 - `STMT` on `contactbusiness` (group `links`) and `contactperson` (group `contact`): a statement-text rule.
@@ -60,7 +60,8 @@ therefore adds nothing. Descriptions are stored with HTML entities decoded
 (`html_entity_decode( ..., ENT_QUOTES | ENT_HTML5 )`).
 
 `OPENING` (xkey = balance before the first line), `BALANCE` (a balance noted by hand, `start_date` = as at),
-`PLAN` (see Forecast). Rows are end-dated rather than deleted.
+`PLAN` (see Forecast), `UNREC` (see Unreconciled). Rows are end-dated rather than deleted. `AccountsAccount::NOT_LINES` is the
+quoted list of items that are not statement lines (`CONTACT OPENING PLAN BALANCE UNREC`) for every `NOT IN` that means 'statement lines'.
 
 Writing: `LibertyXref::store( $hash )` takes the hash **by reference** (a variable, never a literal). A
 partial update passes `xref_id` and only the fields to change. `isset( $hash['xref'] )` stores the xref
@@ -105,14 +106,36 @@ Other typeahead lookups (food, stock) likely have the same fault.
 ## Forecast
 
 `PLAN`: `start_date` = next due date, `xkey` = signed amount, `xkey_ext` = what it is, JSON = `repeat`
-(`weekly 2weekly 4weekly monthly 6monthly annually`), `until` (Y-m-d), `via` (paypal), `adjust` (`prev`/`next`),
+(`weekly 2weekly 4weekly 30days monthly 6monthly annually`), `until` (Y-m-d), `via` (paypal), `adjust` (`prev`/`next`),
 `note`. Marking a repeating line done moves it to its next date; a one-off is archived. Never counted in
 reports. `adjust` shifts the day shown to the working day before/after; the repeat keeps counting from the
 nominal date. England and Wales bank holidays are computed (Easter, May and August Mondays, substitutes); a
 one-off extra holiday is not known.
 
-Front page (`index.php`, `list_accounts.tpl`): next 28 days across cash accounts, one row per occurrence,
-overdue first, balance carried from `getCurrentBalance()`. Balances noted by hand are `BALANCE` rows.
+Front page (`index.php`, `list_accounts.tpl`): next 28 days across cash accounts, one row per occurrence, balance
+carried from `getCurrentBalance()`. Balances noted by hand are `BALANCE` rows. Each account's list starts at
+`forecastFrom()`, the day after its balance's date (a noted balance includes its own day); `getDueAndComing()` splits
+`AccountsPlan::occurrences()` there: lines on or before that day are `due` (one per planned line, shown on the
+account's Unreconciled tab), the rest are `coming` (the front page). Only the occurrence at the planned line's
+current due date can be marked paid (`movable`).
+
+## Unreconciled
+
+A planned line is a rolling template, not a transaction. `markPaid( $planId, $tz )` adds a `UNREC` row (`start_date` = the
+day paid after any weekend rule, `xkey` = signed amount, `xkey_ext` = what it is, JSON `plan`, `nominal`, `via`, `note`,
+`marked`) and rolls the planned line on (`completePlanned()`). `UNREC` rows are kept out of the statement view and its running
+balance and never change a balance. `endUnreconciled( $id, $lineXrefId )` end-dates the row with `matched` = the statement
+line's xref_id (no line id: `discarded`). Index action: `index.php` POST `mark_paid` (planned xref_id) + `account_id`;
+`view_account.php` POST `mark_paid`, `reconcile_unrec` (+ `line[<id>]`), `discard_unrec`; all need `p_accounts_update`.
+
+`AccountsReconcile::match()` pairs rows with lines: equal amount, line dated `DAYS_BEFORE` (3) before to `DAYS_AFTER` (10) after the paid
+date, one line per row, closest date first; ties settled by paid date then line order; nothing is guessed. The import preview
+(`import_statement.php`) matches against the file's new lines, and `do_import` ends the matched rows with the new line's
+xref_id (`AccountsImport::store()` returns `ids` by import key). `compareNoted()` compares a noted balance with the balance the
+statement prints for the same day, shown in the preview as agrees / differs. Manual match on the account's Unreconciled tab.
+
+Vocabulary: `UNREC` is in `admin/schema_inc.php`; an install made before it needs it added from the site's local scheme
+(rdmcloud's `accounts.php` lists it) or by re-running the package install; a database restore removes it.
 
 ## Pages
 
@@ -123,6 +146,7 @@ overdue first, balance carried from `getCurrentBalance()`. Balances noted by han
 | `edit_account.php` | create | create an account (kind, name, contact, opening, cash flag) |
 | `import_statement.php` | create | upload, preview, import |
 | `plan.php` | update | planned lines |
+| `view_account.php` (tab Unreconciled) | update | mark paid, match by hand, discard |
 | `edit_line.php` | update | set a line's supplier |
 
 Permissions `p_accounts_view/create/update/expunge/admin`, granted to `admin` only. Requires kernel 5.0.0,

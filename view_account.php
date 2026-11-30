@@ -26,6 +26,24 @@ if( !$gContent->isValid() ) {
 
 const STATEMENT_PAGE_SIZE = 20;
 
+// Actions on the Unreconciled tab (planned payment paid; transaction matched by hand to a statement line; marked paid by mistake).
+if( $gBitUser->hasPermission( 'p_accounts_update' ) && !( $gContent instanceof AccountsPaypal ) && ( !empty( $_POST['mark_paid'] ) || !empty( $_POST['reconcile_unrec'] ) || !empty( $_POST['discard_unrec'] ) ) ) {
+	$tz0 = $gBitUser->getUserTimezone();
+	if( !empty( $_POST['mark_paid'] ) ) {
+		$gContent->markPaid( (int)$_POST['mark_paid'], $tz0 );
+	} elseif( !empty( $_POST['reconcile_unrec'] ) ) {
+		$unrecId = (int)$_POST['reconcile_unrec'];
+		$lineId = (int)( $_POST['line'][$unrecId] ?? 0 );
+		if( $lineId && $gContent->getLine( $lineId ) ) {
+			$gContent->endUnreconciled( $unrecId, $lineId );
+		}
+	} else {
+		$gContent->endUnreconciled( (int)$_POST['discard_unrec'] );
+	}
+	header( 'Location: '.ACCOUNTS_PKG_URL.'view_account.php?content_id='.(int)$gContent->mContentId.'&tab=unreconciled' );
+	die;
+}
+
 $all = $gContent->getStatementLines( $gBitUser->getUserTimezone() );
 $taxYears = array_values( array_unique( array_column( $all, 'taxYear' ) ) );
 rsort( $taxYears );
@@ -52,22 +70,41 @@ foreach( $rows as &$r ) {
 unset( $r );
 
 // This account's own forecast: its planned lines for the next 12 weeks, the balance carried on from where it stands now.
-$planRows = [];
+$planRows = $dueRows = $unrecRows = [];
 if( !( $gContent instanceof AccountsPaypal ) ) {
 	$cur = $gContent->getCurrentBalance( $gBitUser->getUserTimezone() );
 	$running = $cur['amount'];
 	$tz = $gBitUser->getUserTimezone();
-	$today = ( new \DateTime( 'today', $tz ) )->getTimestamp();
-	foreach( AccountsPlan::occurrences( $gContent->getPlanned(), $today, ( new \DateTime( 'today', $tz ) )->modify( '+84 days' )->getTimestamp(), $tz ) as $o ) {
+	$split = $gContent->getDueAndComing( ( new \DateTime( 'today', $tz ) )->modify( '+84 days' )->getTimestamp(), $tz );
+	$money = fn( $a ) => [ 'out' => bccomp( $a, '0', 2 ) < 0 ? number_format( (float)ltrim( $a, '-' ), 2 ) : '', 'in' => bccomp( $a, '0', 2 ) > 0 ? number_format( (float)$a, 2 ) : '' ];
+	foreach( $split['coming'] as $o ) {
 		$running = bcadd( $running, $o['amount'], 2 );
-		$planRows[] = [ 'date' => ( new \DateTime( '@'.$o['when'] ) )->setTimezone( $tz )->format( 'D j M Y' ), 'overdue' => $o['overdue'], 'description' => $o['description'],
-			'out' => bccomp( $o['amount'], '0', 2 ) < 0 ? number_format( (float)ltrim( $o['amount'], '-' ), 2 ) : '',
-			'in'  => bccomp( $o['amount'], '0', 2 ) > 0 ? number_format( (float)$o['amount'], 2 ) : '',
-			'balance' => number_format( (float)$running, 2 ) ];
+		$planRows[] = [ 'date' => ( new \DateTime( '@'.$o['when'] ) )->setTimezone( $tz )->format( 'D j M Y' ), 'description' => $o['description'], 'xref_id' => $o['xref_id'], 'movable' => $o['movable'],
+			'balance' => number_format( (float)$running, 2 ) ] + $money( $o['amount'] );
+	}
+	// Due on or before the day the balance is held at, not yet confirmed paid: they wait here, not on the front page, until you say they were paid.
+	foreach( $split['due'] as $o ) {
+		$dueRows[] = [ 'date' => ( new \DateTime( '@'.$o['when'] ) )->setTimezone( $tz )->format( 'D j M Y' ), 'description' => $o['description'], 'xref_id' => $o['xref_id'], 'via' => $o['via'] ] + $money( $o['amount'] );
+	}
+	// Marked paid, waiting for the statement line. Each offers the statement lines it could be, same amount first, for the odd one the import cannot pair.
+	$matched = $gContent->matchedLineIds();
+	foreach( $gContent->getUnreconciled() as $u ) {
+		$cands = [];
+		foreach( $all as $l ) {
+			$days = AccountsReconcile::daysBetween( $u['date'], $l['epoch'] );
+			if( !isset( $matched[$l['xref_id']] ) && $days >= -AccountsReconcile::DAYS_BEFORE && $days <= 30 ) {
+				$cands[] = [ 'xref_id' => $l['xref_id'], 'exact' => bccomp( $l['amount'], $u['amount'], 2 ) === 0, 'label' => $l['date'].'  '.$l['desc'].'  '.number_format( (float)$l['amount'], 2 ) ];
+			}
+		}
+		usort( $cands, fn( $a, $b ) => (int)$b['exact'] <=> (int)$a['exact'] );
+		$unrecRows[] = [ 'xref_id' => $u['xref_id'], 'date' => ( new \DateTime( '@'.$u['date'] ) )->setTimezone( $tz )->format( 'D j M Y' ), 'description' => $u['description'],
+			'cands' => array_slice( $cands, 0, 25 ) ] + $money( $u['amount'] );
 	}
 	$gBitSmarty->assign( 'planNow', number_format( (float)$cur['amount'], 2 ) );
 }
 $gBitSmarty->assign( 'planRows',  $planRows );
+$gBitSmarty->assign( 'dueRows',   $dueRows );
+$gBitSmarty->assign( 'unrecRows', $unrecRows );
 $gBitSmarty->assign( 'gContent',   $gContent );
 $gBitSmarty->assign( 'contactLink', $gContent->getContactLink() );
 $gBitSmarty->assign( 'canUpdate',  $gBitUser->hasPermission( 'p_accounts_update' ) );

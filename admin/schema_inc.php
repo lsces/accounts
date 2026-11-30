@@ -80,7 +80,7 @@ foreach( [ 'accountsaccount', 'accountsrent' ] as $guid ) {
 }
 
 // PLAN - an expected future line on the account (the forecast): start_date = next due date, xkey = signed amount
-// (negative = paid out), xkey_ext = what it is, data json = repeat (weekly|2weekly|4weekly|monthly), until
+// (negative = paid out), xkey_ext = what it is, data json = repeat (weekly|2weekly|4weekly|30days|monthly|6monthly|annually), until
 // (Y-m-d), via (paypal), note. A repeating line rolls to its next date when it happens; a one-off is archived.
 // Never counted by reports, only shown after the last real line. Bank and rent accounts.
 foreach( [ 'accountsaccount', 'accountsrent' ] as $guid ) {
@@ -94,6 +94,14 @@ foreach( [ 'accountsaccount', 'accountsrent' ] as $guid ) {
 // starts from the newer of this and the last statement line, since statements only arrive monthly. Bank and rent accounts.
 foreach( [ 'accountsaccount', 'accountsrent' ] as $guid ) {
 	$xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('BALANCE','$guid','planned','Balance noted',1,2,3,'','key-json-text','[\"amount\",\"note\"]')";
+}
+
+// UNREC - a transaction marked paid (from a planned line) that is not on a statement yet: start_date = the day it is paid, xkey = the
+// signed amount, xkey_ext = what it is, data json = plan (the planned line's xref_id), nominal, via, note. Kept out of the statement view
+// and its running balance. Ended (end-dated, not deleted) when a statement line is matched to it (data matched = that line's xref_id)
+// or it is discarded (data discarded). Never changes a balance. Bank and rent accounts.
+foreach( [ 'accountsaccount', 'accountsrent' ] as $guid ) {
+	$xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('UNREC','$guid','planned','Paid, awaiting statement',1,3,3,'','key-json-text','[\"amount\",\"description\",\"note\"]')";
 }
 
 // Statement-line types. The item IS the line's type; the direction of money is the sign of xkey, never the type.

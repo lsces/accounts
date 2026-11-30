@@ -83,10 +83,25 @@ foreach( $files as $name => $text ) {
 $lines = $lines ? AccountsImport::classify( $gContent, $lines ) : [];
 $newCount = count( array_filter( $lines, fn( $l ) => $l['new'] ) );
 
+// Transactions marked paid and not yet on a statement: pair them with the new lines (same amount, close date) so the import
+// can tie them off; what does not pair is left for the account's Unreconciled tab.
+$unrec = $gContent->getUnreconciled();
+$matches = $unrec && $lines ? AccountsReconcile::match( $unrec, array_values( array_filter( $lines, fn( $l ) => $l['new'] ) ), 'key' ) : [];
+$unrecById = array_column( $unrec, null, 'xref_id' );
+$lineByKey = array_column( $lines, null, 'key' );
+$matchView = $matchedLine = [];
+foreach( $matches as $m ) {
+	$matchedLine[$m['line']] = $unrecById[$m['unrec']]['description'];
+	$matchView[] = [ 'paid' => ( new \DateTime( '@'.$unrecById[$m['unrec']]['date'] ) )->setTimezone( $tz )->format( 'Y-m-d' ), 'what' => $unrecById[$m['unrec']]['description'],
+		'date' => $lineByKey[$m['line']]['date'], 'desc' => $lineByKey[$m['line']]['desc'], 'amount' => $lineByKey[$m['line']]['amount'], 'days' => $m['days'] ];
+}
+$stillUnmatched = count( $unrec ) - count( $matches );
+$noteCheck = $lines ? AccountsReconcile::compareNoted( $lines, $gContent->getNotedBalances(), $tz ) : [];
+
 $result = null;
 if( !empty( $_POST['do_import'] ) && $lines ) {
 	// A first import into an account with no opening balance sets one, worked back from the first printed balance.
-	$hasLines = (bool)$gContent->mDb->getOne( "SELECT COUNT(*) FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` NOT IN ('CONTACT','OPENING','PLAN','BALANCE')", [ (int)$gContent->mContentId ] );
+	$hasLines = (bool)$gContent->mDb->getOne( "SELECT COUNT(*) FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` NOT IN (".AccountsAccount::NOT_LINES.")", [ (int)$gContent->mContentId ] );
 	$openingSet = null;
 	if( !$hasLines && !$gContent->getOpening() && ( $derived = AccountsImport::deriveOpening( $lines ) ) !== null && $gContent->storeOpening( $derived ) ) {
 		$openingSet = $derived;
@@ -108,6 +123,12 @@ if( !empty( $_POST['do_import'] ) && $lines ) {
 		}
 		file_put_contents( $archiveDir.$safe, $text );
 	}
+	$result['reconciled'] = 0;
+	foreach( $matches as $m ) {
+		if( !empty( $result['ids'][$m['line']] ) && $gContent->endUnreconciled( (int)$m['unrec'], (int)$result['ids'][$m['line']] ) ) {
+			$result['reconciled']++;
+		}
+	}
 	$result['opening'] = $openingSet;
 	$errors = array_merge( $errors, $result['errors'] );
 	$lines = $files = [];
@@ -126,6 +147,10 @@ $gBitSmarty->assign( 'files',      $files );
 $gBitSmarty->assign( 'pdfs',       $pdfs );
 $gBitSmarty->assign( 'lines',      $lines );
 $gBitSmarty->assign( 'newCount',   $newCount );
+$gBitSmarty->assign( 'matchView',  $matchView );
+$gBitSmarty->assign( 'matchedLine', $matchedLine );
+$gBitSmarty->assign( 'stillUnmatched', $stillUnmatched );
+$gBitSmarty->assign( 'noteCheck',  $noteCheck );
 $gBitSmarty->assign( 'problems',   $problems );
 $gBitSmarty->assign( 'otherTypes', $otherTypes );
 $gBitSmarty->assign( 'archived',   $archived );

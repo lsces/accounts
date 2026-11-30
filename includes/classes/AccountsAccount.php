@@ -23,6 +23,9 @@ class AccountsAccount extends LibertyContent {
 	const NAME        = 'Account';
 	const NAME_PLURAL = 'Accounts';
 
+	/** Row items that are not statement lines (the quoted list for a NOT IN): the contact link, opening balance, planned lines, noted balances and unreconciled transactions. */
+	const NOT_LINES = "'CONTACT','OPENING','PLAN','BALANCE','UNREC'";
+
 	/**
 	 * The right class for a stored account, whichever kind it is (bank or PayPal).
 	 *
@@ -336,6 +339,138 @@ class AccountsAccount extends LibertyContent {
 		return false;
 	}
 
+	/** The next free xorder on this account, for a row added after the existing ones. */
+	protected function nextOrder(): int {
+		return 1 + (int)$this->mDb->getOne( "SELECT MAX(`xorder`) FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ?", [ (int)$this->mContentId ] );
+	}
+
+	/**
+	 * The day the forecast starts: the day after the balance the account is held at. A balance noted today, or a
+	 * statement that ends today, already includes today's payments, so anything planned up to and including that day is
+	 * not still to come. With no balance yet, today.
+	 */
+	public function forecastFrom( \DateTimeZone $pTz ): int {
+		$cur = $this->getCurrentBalance( $pTz );
+		$day = $cur['as_at'] === null ? new \DateTime( 'today', $pTz ) : ( new \DateTime( '@'.$cur['as_at'] ) )->setTimezone( $pTz )->setTime( 0, 0 )->modify( '+1 day' );
+		return $day->getTimestamp();
+	}
+
+	/**
+	 * Planned lines that are due but not yet confirmed paid, and those still to come, split at forecastFrom().
+	 * 'due' are lines whose date has gone (on or before the balance's day), one per planned line, flagged overdue; 'coming' is the rest up to $pTo.
+	 * A planned line is a rolling template: only the occurrence at its current due date can be marked paid, shown as 'movable'.
+	 *
+	 * @return array{due:array,coming:array}
+	 */
+	public function getDueAndComing( int $pTo, \DateTimeZone $pTz ): array {
+		$due = $coming = [];
+		foreach( AccountsPlan::occurrences( $this->getPlanned(), $this->forecastFrom( $pTz ), $pTo, $pTz ) as $o ) {
+			$o['movable'] = $o['nominal'] === $o['due'];
+			if( $o['overdue'] ) {
+				$due[] = $o;
+			} else {
+				$coming[] = $o;
+			}
+		}
+		return [ 'due' => $due, 'coming' => $coming ];
+	}
+
+	/**
+	 * Transactions marked paid but not yet seen on a statement (item UNREC): date paid (epoch), signed amount, what it was, the
+	 * planned line it came from. They are real transactions on the account, kept out of the statement view and its running
+	 * balance, which stay as the bank prints them. They end when a statement line is matched to them.
+	 *
+	 * @return array<int,array>  xref_id, date, amount, description, plan, via, note
+	 */
+	public function getUnreconciled(): array {
+		$rs = $this->mDb->query(
+			"SELECT `xref_id`, `start_date`, `xkey`, `xkey_ext`, `data` FROM `".BIT_DB_PREFIX."liberty_xref`
+				WHERE `content_id` = ? AND `item` = 'UNREC' AND `end_date` IS NULL ORDER BY `start_date`, `xref_id`",
+			[ (int)$this->mContentId ]
+		);
+		$ret = [];
+		while( $r = $rs->fetchRow() ) {
+			$data = !empty( $r['data'] ) ? ( json_decode( $r['data'], true ) ?: [] ) : [];
+			$ret[] = [
+				'xref_id'     => (int)$r['xref_id'],
+				'date'        => (int)$r['start_date'],
+				'amount'      => bcadd( (string)$r['xkey'], '0', 2 ),
+				'description' => (string)$r['xkey_ext'],
+				'plan'        => (int)( $data['plan'] ?? 0 ),
+				'via'         => (string)( $data['via'] ?? '' ),
+				'note'        => (string)( $data['note'] ?? '' ),
+			];
+		}
+		return $ret;
+	}
+
+	/**
+	 * A planned line has been paid: add it as an unreconciled transaction (dated the day it is paid, after any weekend or
+	 * bank-holiday rule) and move the planned line on to its next date, or archive a one-off. Does not touch any balance.
+	 */
+	public function markPaid( int $pPlanXrefId, \DateTimeZone $pTz ): bool {
+		foreach( $this->getPlanned() as $p ) {
+			if( $p['xref_id'] !== $pPlanXrefId ) {
+				continue;
+			}
+			$stored = $this->storeRow( [
+				'content_id' => (int)$this->mContentId, 'item' => 'UNREC', 'xorder' => $this->nextOrder(),
+				'start_date' => AccountsPlan::adjusted( $p['due'], $p['adjust'], $pTz ),
+				'xkey'       => $p['amount'],
+				'xkey_ext'   => mb_substr( $p['description'], 0, 250 ),
+				'edit'       => json_encode( array_filter( [ 'plan' => $p['xref_id'], 'nominal' => $p['due'], 'via' => $p['via'], 'note' => $p['note'], 'marked' => time() ], fn( $v ) => $v !== '' ) ),
+			] );
+			return $stored && $this->completePlanned( $pPlanXrefId, $pTz );
+		}
+		return false;
+	}
+
+	/**
+	 * End an unreconciled transaction. With a statement line's xref_id it is the match to that line; without one it is
+	 * discarded (marked paid by mistake). The row is kept, end-dated, with what became of it in its data.
+	 */
+	public function endUnreconciled( int $pXrefId, ?int $pLineXrefId = null ): bool {
+		$row = $this->mDb->getRow(
+			"SELECT `data` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `xref_id` = ? AND `content_id` = ? AND `item` = 'UNREC' AND `end_date` IS NULL",
+			[ $pXrefId, (int)$this->mContentId ]
+		);
+		if( !$row ) {
+			return false;
+		}
+		$data = !empty( $row['data'] ) ? ( json_decode( $row['data'], true ) ?: [] ) : [];
+		$pLineXrefId !== null ? $data['matched'] = $pLineXrefId : $data['discarded'] = 1;
+		return $this->storeRow( [ 'xref_id' => $pXrefId, 'content_id' => (int)$this->mContentId, 'item' => 'UNREC', 'end_date' => time(), 'edit' => json_encode( $data ) ] );
+	}
+
+	/** The statement lines already matched to an unreconciled transaction, so a line is never matched twice. @return array<int,true> */
+	public function matchedLineIds(): array {
+		$ids = [];
+		$rs = $this->mDb->query(
+			"SELECT `data` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` = 'UNREC' AND `end_date` IS NOT NULL AND `data` IS NOT NULL",
+			[ (int)$this->mContentId ]
+		);
+		while( $r = $rs->fetchRow() ) {
+			$m = (int)( ( json_decode( (string)$r['data'], true ) ?: [] )['matched'] ?? 0 );
+			if( $m ) {
+				$ids[$m] = true;
+			}
+		}
+		return $ids;
+	}
+
+	/** Balances noted by hand, newest first. @return array<int,array{at:int,amount:string}> */
+	public function getNotedBalances(): array {
+		$rs = $this->mDb->query(
+			"SELECT `start_date`, `xkey` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` = 'BALANCE' AND `end_date` IS NULL ORDER BY `start_date` DESC, `xref_id` DESC",
+			[ (int)$this->mContentId ]
+		);
+		$ret = [];
+		while( $r = $rs->fetchRow() ) {
+			$ret[] = [ 'at' => (int)$r['start_date'], 'amount' => bcadd( (string)$r['xkey'], '0', 2 ) ];
+		}
+		return $ret;
+	}
+
 	/**
 	 * Every statement line on the account in date order (then the order they were imported), each with its
 	 * running balance from the opening balance.
@@ -349,7 +484,7 @@ class AccountsAccount extends LibertyContent {
 			"SELECT x.`xref_id`, x.`item`, x.`start_date`, x.`xkey`, x.`data`, x.`xref`, lc.`title` AS `supplier`
 				FROM `".BIT_DB_PREFIX."liberty_xref` x
 					LEFT JOIN `".BIT_DB_PREFIX."liberty_content` lc ON lc.`content_id` = x.`xref` AND x.`xref` > 0
-				WHERE x.`content_id` = ? AND x.`item` NOT IN ('CONTACT','OPENING','PLAN','BALANCE') AND x.`end_date` IS NULL
+				WHERE x.`content_id` = ? AND x.`item` NOT IN (".self::NOT_LINES.") AND x.`end_date` IS NULL
 				ORDER BY x.`start_date`, x.`xorder`, x.`xref_id`",
 			[ (int)$this->mContentId ]
 		);
@@ -365,6 +500,7 @@ class AccountsAccount extends LibertyContent {
 			$ret[] = [
 				'xref_id' => (int)$r['xref_id'],
 				'date'    => $d->format( 'Y-m-d' ),
+				'epoch'   => (int)$r['start_date'],
 				'item'    => $r['item'],
 				'desc'    => (string)( $data['description'] ?? '' ),
 				'amount'  => $amount,
@@ -389,7 +525,7 @@ class AccountsAccount extends LibertyContent {
 			"SELECT x.`xref_id`, x.`item`, x.`start_date`, x.`xkey`, x.`data`, x.`xref`, lc.`title` AS `supplier`
 				FROM `".BIT_DB_PREFIX."liberty_xref` x
 					LEFT JOIN `".BIT_DB_PREFIX."liberty_content` lc ON lc.`content_id` = x.`xref` AND x.`xref` > 0
-				WHERE x.`xref_id` = ? AND x.`content_id` = ? AND x.`item` NOT IN ('CONTACT','OPENING','PLAN','BALANCE')",
+				WHERE x.`xref_id` = ? AND x.`content_id` = ? AND x.`item` NOT IN (".self::NOT_LINES.")",
 			[ $pXrefId, (int)$this->mContentId ]
 		);
 		if( !$r ) {

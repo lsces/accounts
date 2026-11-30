@@ -59,7 +59,7 @@
 						<option value="">{tr}Once{/tr}</option>
 						{foreach $repeats as $rp}<option value="{$rp}"{if $form.repeat == $rp} selected="selected"{/if}>{$rp}</option>{/foreach}
 					</select>
-					{formhelp note="weekly, 2weekly (fortnightly), 4weekly, monthly, 6monthly or annually, the last three on the same day of the month."}
+					{formhelp note="weekly, 2weekly (fortnightly), 4weekly (every 28 days), 30days (every 30 days, an instalment plan's spacing), monthly, 6monthly or annually, the last three on the same day of the month."}
 				{/forminput}
 			</div>
 			<div class="form-group">

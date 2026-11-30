@@ -10,8 +10,10 @@ Everything needs a login. By default only an administrator can see or change any
 
 The front page (**Accounts** in the menu) shows, from top to bottom:
 
-- **Next 28 days** — the planned payments and receipts across your bank accounts, with a running balance.
-  Anything overdue is first and shaded. The foot gives total paid out, total paid in and what is spare.
+- **Next 28 days** — the planned payments and receipts still to come across your bank accounts, with a running
+  balance. Each account's list starts the day after the balance it is held at (a balance you noted today already
+  includes today). Press the tick on a line when it has been paid: it becomes a transaction on that account
+  waiting for its statement line. The foot gives total paid out, total paid in and what is spare.
 - **Balances** — each account's balance, and where it came from (last statement line, a balance you noted,
   or the opening balance). To correct it from your bank's app, type the figure in the box and **Save balances**.
 - **Accounts** — every account with its kind, bank contact and number of lines.
@@ -77,7 +79,7 @@ Statement text is also kept on the contact itself (Statement text entries on its
 
 The **Planned lines** icon (calendar) on an account lists what is expected but has not happened. Each planned line has:
 - *Due* date, *What*, direction (**Paid out** or **Paid in**) and amount;
-- *Repeat* — once, weekly, every 2 or 4 weeks, monthly, every 6 months or yearly — and an optional last date;
+- *Repeat* — once, weekly, every 2 or 4 weeks, every 30 days, monthly, every 6 months or yearly — and an optional last date;
 - *Working-day rule* — leave on its date, or pay the working day before or the next working day, for payments
   that move for weekends and bank holidays (a Monday pension paid the Friday before when Monday is a bank
   holiday). England and Wales holidays are known; a one-off extra holiday is not;
@@ -85,6 +87,28 @@ The **Planned lines** icon (calendar) on an account lists what is expected but h
 
 **Done** marks a line paid: a repeating line moves to its next date, a one-off is put away (not deleted).
 **Remove** deletes it from the forecast. Planned lines are never counted as income or expense.
+
+## Paid, but not on the statement yet
+
+A planned line is a rolling template, not a transaction. When one has been paid, press its tick (on the front
+page, the account's Planned tab, or the Unreconciled tab). That adds a real transaction to the account, marked
+*awaiting statement*, and the planned line rolls on to its next date. It does not change any balance: the balance
+you note is what the bank shows today, after you have cleared up what was paid.
+
+The account's **Unreconciled** tab has two lists:
+- **Due, not yet marked paid** — planned lines dated on or before the day the balance is held at. They are not on
+  the front page. Press the tick when one has been paid; one that has not happened yet (a PayPal payment) simply
+  waits there until it does. Nothing moves by itself.
+- **Paid, awaiting the statement** — the transactions you marked paid. They are not in the Statement tab, whose
+  running balance stays exactly as the bank prints it.
+
+Everyday spending is not entered by hand: it arrives with the statement.
+
+When you **import a statement**, the preview lists the awaiting transactions it will match to statement lines
+(the same amount, dated up to 3 days before to 10 days after the day it was paid, one line each) and the
+noted balances it can check against a printed balance for the same day. Importing adds every new line and clears the
+matched transactions by itself. One the import could not pair stays on the tab; pick its statement line from the
+list beside it and press the tick to match it by hand, or use the bin if it was marked paid by mistake.
 
 ## Rent accounts
 
@@ -96,4 +120,3 @@ of it, and by default is not counted as cash.
 
 - PayPal statement import (the PayPal account kind exists).
 - Treatment of each line (income, expense, transfer, not claimed) and the year-end report for the return.
-- Matching planned lines to the bank lines that fulfil them.

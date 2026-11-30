@@ -45,15 +45,51 @@
 			<p>{tr}No transactions yet.{/tr}</p>
 		{/if}
 			{/jstab}
+			{if $dueRows || $unrecRows || $canPlan}{jstab title="Unreconciled"}
+		{if $dueRows}
+			<h3>{tr}Due, not yet marked paid{/tr}</h3>
+			<p class="help-block">{tr}Planned lines dated on or before the day this account's balance is held at, so not in the front-page list. Press the tick when one has been paid and it becomes a transaction waiting for its statement line. One that has not happened yet (a PayPal payment, say) just waits here.{/tr}</p>
+			<table class="table table-condensed">
+				<thead><tr><th>{tr}Due{/tr}</th><th>{tr}What{/tr}</th><th class="text-right">{tr}Paid out{/tr}</th><th class="text-right">{tr}Paid in{/tr}</th><th></th></tr></thead>
+				<tbody>
+					{foreach $dueRows as $r}
+						<tr><td>{$r.date|escape}</td><td>{$r.description|escape}{if $r.via == 'paypal'} <small>(PayPal)</small>{/if}</td><td class="text-right">{$r.out}</td><td class="text-right">{$r.in}</td>
+							<td class="text-right">{if $canPlan}{form class="form-inline" style="display:inline"}<input type="hidden" name="content_id" value="{$gContent->mContentId}" /><button type="submit" class="btn btn-link btn-xs" name="mark_paid" value="{$r.xref_id}" title="{tr}Paid: add it to the account as a transaction awaiting its statement line{/tr}">{biticon ipackage="icons" iname="dialog-ok-apply" iexplain="Mark paid"}</button>{/form}{/if}</td></tr>
+					{/foreach}
+				</tbody>
+			</table>
+		{/if}
+		<h3>{tr}Paid, awaiting the statement{/tr}</h3>
+		{if $unrecRows}
+			<p class="help-block">{tr}Transactions you have marked paid that are not on a statement yet. They are not in the Statement tab or its running balance, and they do not change your balance. A statement import matches them by amount and date and clears them by itself; pair one by hand here only if it did not.{/tr}</p>
+			{form}
+				<input type="hidden" name="content_id" value="{$gContent->mContentId}" />
+				<table class="table table-condensed">
+					<thead><tr><th>{tr}Paid{/tr}</th><th>{tr}What{/tr}</th><th class="text-right">{tr}Paid out{/tr}</th><th class="text-right">{tr}Paid in{/tr}</th>{if $canPlan}<th>{tr}Matches statement line{/tr}</th><th></th>{/if}</tr></thead>
+					<tbody>
+						{foreach $unrecRows as $u}
+							<tr><td>{$u.date|escape}</td><td>{$u.description|escape}</td><td class="text-right">{$u.out}</td><td class="text-right">{$u.in}</td>
+								{if $canPlan}<td>{if $u.cands}<select name="line[{$u.xref_id}]" class="form-control input-sm">{foreach $u.cands as $c}<option value="{$c.xref_id}">{if $c.exact}= {/if}{$c.label|escape}</option>{/foreach}</select> <button type="submit" class="btn btn-default btn-xs" name="reconcile_unrec" value="{$u.xref_id}" title="{tr}Match to the chosen statement line and clear it{/tr}">{biticon ipackage="icons" iname="dialog-ok" iexplain="Match"}</button>{else}<small>{tr}no statement line yet{/tr}</small>{/if}</td>
+								<td class="text-right"><button type="submit" class="btn btn-link btn-xs" name="discard_unrec" value="{$u.xref_id}" onclick="return confirm('{tr}Discard this transaction? Use it only if it was marked paid by mistake.{/tr}')" title="{tr}Marked paid by mistake{/tr}">{biticon ipackage="icons" iname="edit-delete" iexplain="Discard"}</button></td>{/if}
+							</tr>
+						{/foreach}
+					</tbody>
+				</table>
+			{/form}
+		{else}
+			<p>{tr}None.{/tr}</p>
+		{/if}
+			{/jstab}{/if}
 			{if $planRows || $canPlan}{jstab title="Planned"}
 		{if $planRows}
 			{if $canPlan}<p><a href="{$smarty.const.ACCOUNTS_PKG_URL}plan.php?content_id={$gContent->mContentId}">{tr}Edit planned lines{/tr}</a></p>{/if}
-			<p class="help-block">{tr}From a balance now of{/tr} {$planNow}.</p>
+			<p class="help-block">{tr}From a balance now of{/tr} {$planNow}, {tr}starting the day after it.{/tr}</p>
 			<table class="table table-condensed">
-				<thead><tr><th>{tr}Due{/tr}</th><th>{tr}What{/tr}</th><th class="text-right">{tr}Paid out{/tr}</th><th class="text-right">{tr}Paid in{/tr}</th><th class="text-right">{tr}Projected balance{/tr}</th></tr></thead>
+				<thead><tr><th>{tr}Due{/tr}</th><th>{tr}What{/tr}</th><th class="text-right">{tr}Paid out{/tr}</th><th class="text-right">{tr}Paid in{/tr}</th><th class="text-right">{tr}Projected balance{/tr}</th><th></th></tr></thead>
 				<tbody>
 					{foreach $planRows as $r}
-						<tr class="text-muted{if $r.overdue} warning{/if}"><td>{$r.date|escape}{if $r.overdue} <small>{tr}overdue{/tr}</small>{/if}</td><td>{$r.description|escape}</td><td class="text-right">{$r.out}</td><td class="text-right">{$r.in}</td><td class="text-right">{$r.balance}</td></tr>
+						<tr class="text-muted"><td>{$r.date|escape}</td><td>{$r.description|escape}</td><td class="text-right">{$r.out}</td><td class="text-right">{$r.in}</td><td class="text-right">{$r.balance}</td>
+							<td class="text-right">{if $canPlan && $r.movable}{form class="form-inline" style="display:inline"}<input type="hidden" name="content_id" value="{$gContent->mContentId}" /><button type="submit" class="btn btn-link btn-xs" name="mark_paid" value="{$r.xref_id}" title="{tr}Paid: add it to the account as a transaction awaiting its statement line{/tr}">{biticon ipackage="icons" iname="dialog-ok-apply" iexplain="Mark paid"}</button>{/form}{/if}</td></tr>
 					{/foreach}
 				</tbody>
 			</table>

@@ -10,7 +10,7 @@ namespace Bitweaver\Accounts;
 class AccountsPlan {
 
 	/** Repeat rules and the step each takes. */
-	const REPEATS = [ 'weekly' => '+7 days', '2weekly' => '+14 days', '4weekly' => '+28 days', 'monthly' => '+1 month', '6monthly' => '+6 months', 'annually' => '+1 year' ];
+	const REPEATS = [ 'weekly' => '+7 days', '2weekly' => '+14 days', '4weekly' => '+28 days', '30days' => '+30 days', 'monthly' => '+1 month', '6monthly' => '+6 months', 'annually' => '+1 year' ];
 
 	/** The repeats that count in calendar months, and how many: they keep the day of the month. */
 	const MONTH_STEPS = [ 'monthly' => 1, '6monthly' => 6, 'annually' => 12 ];

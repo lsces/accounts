@@ -95,7 +95,7 @@ class AccountsSupplier {
 			FROM `".BIT_DB_PREFIX."liberty_xref` x
 				INNER JOIN `".BIT_DB_PREFIX."liberty_content` lc ON lc.`content_id` = x.`content_id`
 			WHERE lc.`content_type_guid` IN ('accountsaccount','accountspaypal','accountsrent')
-				AND x.`item` NOT IN ('CONTACT','OPENING','PLAN','BALANCE') AND x.`end_date` IS NULL"
+				AND x.`item` NOT IN (".AccountsAccount::NOT_LINES.") AND x.`end_date` IS NULL"
 			.( $pReplace ? '' : " AND ( x.`xref` IS NULL OR x.`xref` = 0 )" );
 		$bind = [];
 		if( $pAccountId !== null ) {
