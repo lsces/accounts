@@ -106,8 +106,8 @@ you note is what the bank shows today, after you have cleared up what was paid.
 A planned line that is due but not paid yet stays in the planned lists, marked **due**. Nothing moves by itself.
 
 The account's **Unreconciled** tab lists only the transactions you have marked paid that are waiting for a
-statement. They are also at the top of the Statement tab, marked *awaiting statement* and without a running
-balance, so the balances stay exactly as the bank prints them.
+statement. They are also at the top of the Statement tab, marked *awaiting statement*, with the running balance carried on from the last statement line. The balances the
+bank printed, and the balance you note, are not changed by them.
 
 Everyday spending is not entered by hand: it arrives with the statement.
 

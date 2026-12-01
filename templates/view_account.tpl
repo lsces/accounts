@@ -32,7 +32,7 @@
 				</thead>
 				<tbody>
 					{foreach $listUnrec as $u}
-							<tr class="warning"><td>{$u.iso|escape}</td><td></td><td>{$u.description|escape}<br /><small class="text-muted">{tr}awaiting statement{/tr}</small></td><td></td><td class="text-right">{$u.out}</td><td class="text-right">{$u.in}</td><td></td></tr>
+							<tr class="warning"><td>{$u.iso|escape}</td><td></td><td>{$u.description|escape}<br /><small class="text-muted">{tr}awaiting statement{/tr}</small></td><td></td><td class="text-right">{$u.out}</td><td class="text-right">{$u.in}</td><td class="text-right">{$u.balance}</td></tr>
 						{/foreach}
 					{foreach $rows as $r}
 						<tr>
@@ -82,7 +82,7 @@
 			{if $unrecRows || $canPlan}{jstab title="Unreconciled"}
 		<h3>{tr}Paid, awaiting the statement{/tr}</h3>
 		{if $unrecRows}
-			<p class="help-block">{tr}Transactions you have marked paid that are not on a statement yet. They are listed at the top of the Statement tab, without a running balance, and they do not change your balance. A statement import matches them by amount and date and clears them by itself; pair one by hand here only if it did not.{/tr}</p>
+			<p class="help-block">{tr}Transactions you have marked paid that are not on a statement yet. They are listed at the top of the Statement tab, where the running balance carries on through them. A statement import matches them by amount and date and clears them by itself; pair one by hand here only if it did not.{/tr}</p>
 			{form}
 				<input type="hidden" name="content_id" value="{$gContent->mContentId}" />
 				<table class="table table-condensed">

@@ -104,6 +104,8 @@ if( !( $gContent instanceof AccountsPaypal ) ) {
 	}
 	// Marked paid, waiting for the statement line. Each offers the statement lines it could be, same amount first, for the odd one the import cannot pair.
 	$matched = $gContent->matchedLineIds();
+	// In the statement list they carry its balance on, oldest first, from the last statement line (or the opening balance).
+	$carried = $all ? end( $all )['balance'] : (string)( $gContent->getOpening()['amount'] ?? '0' );
 	foreach( $gContent->getUnreconciled() as $u ) {
 		$cands = [];
 		foreach( $all as $l ) {
@@ -113,7 +115,8 @@ if( !( $gContent instanceof AccountsPaypal ) ) {
 			}
 		}
 		usort( $cands, fn( $a, $b ) => (int)$b['exact'] <=> (int)$a['exact'] );
-		$unrecRows[] = [ 'xref_id' => $u['xref_id'], 'iso' => ( new \DateTime( '@'.$u['date'] ) )->setTimezone( $tz )->format( 'Y-m-d' ), 'date' => ( new \DateTime( '@'.$u['date'] ) )->setTimezone( $tz )->format( 'D j M Y' ), 'description' => $u['description'],
+		$carried = bcadd( $carried, $u['amount'], 2 );
+		$unrecRows[] = [ 'xref_id' => $u['xref_id'], 'balance' => number_format( (float)$carried, 2 ), 'iso' => ( new \DateTime( '@'.$u['date'] ) )->setTimezone( $tz )->format( 'Y-m-d' ), 'date' => ( new \DateTime( '@'.$u['date'] ) )->setTimezone( $tz )->format( 'D j M Y' ), 'description' => $u['description'],
 			'cands' => array_slice( $cands, 0, 25 ) ] + $money( $u['amount'] );
 	}
 	$gBitSmarty->assign( 'planNow', number_format( (float)$cur['amount'], 2 ) );

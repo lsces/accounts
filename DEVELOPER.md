@@ -148,7 +148,8 @@ Vocabulary: the six `PP_*` items are in `admin/schema_inc.php`; an install made 
 A planned line is a rolling template, not a transaction. `markPaid( $planId, $tz )` adds a `UNREC` row (`start_date` = the
 day paid after any weekend rule, `xkey` = signed amount, `xkey_ext` = what it is, JSON `plan`, `nominal`, `via`, `note`,
 `marked`) and rolls the planned line on (`completePlanned()`). `UNREC` rows are listed above the statement lines on the Statement tab (first
-page; all years or the newest) but are not statement lines: they have no running balance and never change a balance. `endUnreconciled( $id, $lineXrefId )` end-dates the row with `matched` = the statement
+page; all years or the newest) but are not statement lines: the list shows a running balance carried on from the last statement line through
+them (computed in `view_account.php` only); they never change `getCurrentBalance()`. `endUnreconciled( $id, $lineXrefId )` end-dates the row with `matched` = the statement
 line's xref_id (no line id: `discarded`). Index action: `index.php` POST `mark_paid` (planned xref_id) + `account_id`;
 `view_account.php` POST `mark_paid`, `reconcile_unrec` (+ `line[<id>]`), `discard_unrec`; all need `p_accounts_update`.
 
