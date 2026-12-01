@@ -6,7 +6,7 @@
 	<div class="body">
 		<h2>{tr}Next{/tr} {$days} {tr}days{/tr}</h2>
 		{if $forecast}
-			<p class="help-block">{tr}Planned lines still to come across the bank accounts, each from the day after that account's balance. Each cash account has its own balance column, so you can see when one needs topping up from another, with the total at the end. They start from where each account stands:{/tr} {$startBalance} {tr}together.{/tr} {tr}Press the tick when one has been paid: it becomes a transaction on the account waiting for its statement line.{/tr}</p>
+			<p class="help-block">{tr}Planned lines not yet marked paid across the bank accounts; one whose date has come stays until you tick it. Each cash account has its own balance column, so you can see when one needs topping up from another, with the total at the end. They start from where each account stands:{/tr} {$startBalance} {tr}together.{/tr} {tr}Press the tick when one has been paid: it becomes a transaction on the account waiting for its statement line.{/tr}</p>
 			<table class="table table-condensed table-striped">
 				<thead><tr><th>{tr}Due{/tr}</th><th>{tr}Account{/tr}</th><th>{tr}What{/tr}</th><th>{tr}Repeat{/tr}</th><th class="text-right">{tr}Paid out{/tr}</th><th class="text-right">{tr}Paid in{/tr}</th>{foreach $cashCols as $c}<th class="text-right">{$c.title|escape}</th>{/foreach}<th class="text-right">{tr}Total{/tr}</th><th></th></tr></thead>
 				<tbody>
@@ -17,7 +17,7 @@
 					</tr>
 					{foreach $forecast as $f}
 						<tr>
-							<td>{$f.date|escape}</td>
+							<td>{$f.date|escape}{if $f.overdue} <span class="label label-warning">{tr}due{/tr}</span>{/if}</td>
 							<td><a href="{$smarty.const.ACCOUNTS_PKG_URL}view_account.php?content_id={$f.account_id}">{$f.account|escape}</a></td>
 							<td>{$f.description|escape}{if $f.via == 'paypal'} <small>(PayPal)</small>{/if}</td>
 							<td><a href="{$smarty.const.ACCOUNTS_PKG_URL}plan.php?content_id={$f.account_id}&amp;xref_id={$f.xref_id}" title="{tr}Edit this planned line{/tr}">{if $f.repeat}{$f.repeat|escape}{else}{tr}once{/tr}{/if}</a></td>

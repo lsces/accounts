@@ -115,11 +115,10 @@ one-off extra holiday is not known.
 
 Front page (`index.php`, `list_accounts.tpl`): next 28 days across cash accounts, one row per occurrence, an opening-balance row
 first (each account's `getCurrentBalance()` and its date), then a running balance per cash account (`$f['bal'][account_id]`,
-negative flagged) and the combined total (`$f['balance']`). Balances noted by hand are `BALANCE` rows. Each account's list starts at
-`forecastFrom()`, the day after its balance's date (a noted balance includes its own day); `getDueAndComing()` splits
-`AccountsPlan::occurrences()` there: lines on or before that day are `due` (one per planned line, shown on the
-account's Unreconciled tab), the rest are `coming` (the front page). Only the occurrence at the planned line's
-current due date can be marked paid (`movable`).
+negative flagged) and the combined total (`$f['balance']`). Balances noted by hand are `BALANCE` rows. `getUnpaid()` lists every
+occurrence from each planned line's current due date, past or future; a date or a balance never removes one, only
+`markPaid()`, `completePlanned()` or `archivePlanned()` called by a person. Those dated today or earlier are flagged
+`overdue`. Only the occurrence at the planned line's current due date can be marked paid (`movable`).
 
 ## PayPal
 
@@ -148,8 +147,8 @@ Vocabulary: the six `PP_*` items are in `admin/schema_inc.php`; an install made 
 
 A planned line is a rolling template, not a transaction. `markPaid( $planId, $tz )` adds a `UNREC` row (`start_date` = the
 day paid after any weekend rule, `xkey` = signed amount, `xkey_ext` = what it is, JSON `plan`, `nominal`, `via`, `note`,
-`marked`) and rolls the planned line on (`completePlanned()`). `UNREC` rows are kept out of the statement view and its running
-balance and never change a balance. `endUnreconciled( $id, $lineXrefId )` end-dates the row with `matched` = the statement
+`marked`) and rolls the planned line on (`completePlanned()`). `UNREC` rows are listed above the statement lines on the Statement tab (first
+page; all years or the newest) but are not statement lines: they have no running balance and never change a balance. `endUnreconciled( $id, $lineXrefId )` end-dates the row with `matched` = the statement
 line's xref_id (no line id: `discarded`). Index action: `index.php` POST `mark_paid` (planned xref_id) + `account_id`;
 `view_account.php` POST `mark_paid`, `reconcile_unrec` (+ `line[<id>]`), `discard_unrec`; all need `p_accounts_update`.
 

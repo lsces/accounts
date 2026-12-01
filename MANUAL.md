@@ -10,10 +10,10 @@ Everything needs a login. By default only an administrator can see or change any
 
 The front page (**Accounts** in the menu) shows, from top to bottom:
 
-- **Next 28 days** — the planned payments and receipts still to come across your bank accounts. An opening
+- **Next 28 days** — the planned payments and receipts not yet marked paid across your bank accounts. An opening
   balance line comes first, then one balance column for each cash account (so you can see when one needs topping
-  up from another; a balance below nothing is red) and the combined total last. Each account's list starts the day after the balance it is held at (a balance you noted today already
-  includes today). Press the tick on a line when it has been paid: it becomes a transaction on that account
+  up from another; a balance below nothing is red) and the combined total last. A line whose date has come is marked
+  **due** and stays, still counted in the balances, until you tick it; noting a balance never removes it. Press the tick on a line when it has been paid: it becomes a transaction on that account
   waiting for its statement line. The foot gives total paid out, total paid in and what is spare.
 - **Balances** — each account's balance, and where it came from (last statement line, a balance you noted,
   or the opening balance). To correct it from your bank's app, type the figure in the box and **Save balances**.
@@ -99,16 +99,15 @@ The **Planned lines** icon (calendar) on an account lists what is expected but h
 ## Paid, but not on the statement yet
 
 A planned line is a rolling template, not a transaction. When one has been paid, press its tick (on the front
-page, the account's Planned tab, or the Unreconciled tab). That adds a real transaction to the account, marked
+page or the account's Planned tab). That adds a real transaction to the account, marked
 *awaiting statement*, and the planned line rolls on to its next date. It does not change any balance: the balance
 you note is what the bank shows today, after you have cleared up what was paid.
 
-The account's **Unreconciled** tab has two lists:
-- **Due, not yet marked paid** — planned lines dated on or before the day the balance is held at. They are not on
-  the front page. Press the tick when one has been paid; one that has not happened yet (a PayPal payment) simply
-  waits there until it does. Nothing moves by itself.
-- **Paid, awaiting the statement** — the transactions you marked paid. They are not in the Statement tab, whose
-  running balance stays exactly as the bank prints it.
+A planned line that is due but not paid yet stays in the planned lists, marked **due**. Nothing moves by itself.
+
+The account's **Unreconciled** tab lists only the transactions you have marked paid that are waiting for a
+statement. They are also at the top of the Statement tab, marked *awaiting statement* and without a running
+balance, so the balances stay exactly as the bank prints them.
 
 Everyday spending is not entered by hand: it arrives with the statement.
 

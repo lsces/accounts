@@ -345,34 +345,22 @@ class AccountsAccount extends LibertyContent {
 	}
 
 	/**
-	 * The day the forecast starts: the day after the balance the account is held at. A balance noted today, or a
-	 * statement that ends today, already includes today's payments, so anything planned up to and including that day is
-	 * not still to come. With no balance yet, today.
-	 */
-	public function forecastFrom( \DateTimeZone $pTz ): int {
-		$cur = $this->getCurrentBalance( $pTz );
-		$day = $cur['as_at'] === null ? new \DateTime( 'today', $pTz ) : ( new \DateTime( '@'.$cur['as_at'] ) )->setTimezone( $pTz )->setTime( 0, 0 )->modify( '+1 day' );
-		return $day->getTimestamp();
-	}
-
-	/**
-	 * Planned lines that are due but not yet confirmed paid, and those still to come, split at forecastFrom().
-	 * 'due' are lines whose date has gone (on or before the balance's day), one per planned line, flagged overdue; 'coming' is the rest up to $pTo.
+	 * Every planned occurrence not yet dealt with, oldest first, up to $pTo: those from each line's current due date,
+	 * however long ago that was, and those to come. Nothing drops off by date or because a balance has been noted; a line
+	 * only moves on when someone marks it paid, done or removed. 'overdue' flags one dated today or earlier.
 	 * A planned line is a rolling template: only the occurrence at its current due date can be marked paid, shown as 'movable'.
 	 *
-	 * @return array{due:array,coming:array}
+	 * @return array<int,array>  AccountsPlan::occurrences() rows plus 'movable'
 	 */
-	public function getDueAndComing( int $pTo, \DateTimeZone $pTz ): array {
-		$due = $coming = [];
-		foreach( AccountsPlan::occurrences( $this->getPlanned(), $this->forecastFrom( $pTz ), $pTo, $pTz ) as $o ) {
+	public function getUnpaid( int $pTo, \DateTimeZone $pTz ): array {
+		$tomorrow = ( new \DateTime( 'tomorrow', $pTz ) )->getTimestamp();
+		$ret = [];
+		foreach( AccountsPlan::occurrences( $this->getPlanned(), 0, $pTo, $pTz ) as $o ) {
 			$o['movable'] = $o['nominal'] === $o['due'];
-			if( $o['overdue'] ) {
-				$due[] = $o;
-			} else {
-				$coming[] = $o;
-			}
+			$o['overdue'] = $o['when'] < $tomorrow;
+			$ret[] = $o;
 		}
-		return [ 'due' => $due, 'coming' => $coming ];
+		return $ret;
 	}
 
 	/**

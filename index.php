@@ -57,10 +57,9 @@ $accounts = $gBitDb->getAll(
 	[ AccountsAccount::GUID, AccountsPaypal::GUID, AccountsRent::GUID ]
 );
 
-// The next month: every planned line still to come in the window across the bank accounts, a repeating line once per occurrence,
-// with the combined balance carried on from the balance each account is held at. That balance already includes its own day, so an
-// account's list starts the day after it; planned lines dated on or before that day are not here but on the account's Unreconciled
-// tab, to be marked paid by hand (see AccountsAccount::getDueAndComing()).
+// The next month: every planned line not yet marked paid on the bank accounts, a repeating line once per occurrence, with the
+// combined balance carried on from the balance each account is held at. A line stays in the list, and in the running balance, however
+// old its date, until it is marked paid by hand (see AccountsAccount::getUnpaid()).
 $tz = $gBitUser->getUserTimezone();
 $days = max( 7, min( 120, (int)( $_REQUEST['days'] ?? 28 ) ) );
 $to   = ( new \DateTime( 'today', $tz ) )->modify( '+'.$days.' days' )->getTimestamp();   // exclusive: 28 days is four weeks
@@ -87,9 +86,9 @@ foreach( $accounts as $a ) {
 	$balances[] = [ 'cash' => $isCash, 'account_id' => (int)$a['content_id'], 'title' => $a['title'], 'amount' => number_format( (float)$cur['amount'], 2 ),
 		'as_at' => $cur['as_at'] ? ( new \DateTime( '@'.$cur['as_at'] ) )->setTimezone( $tz )->format( 'j M' ) : '', 'source' => $cur['source'] ];
 	if( $isCash ) {
-		$split = $acct->getDueAndComing( $to, $tz );
-		$counts[(int)$a['content_id']] = [ 'due' => count( $split['due'] ), 'awaiting' => count( $acct->getUnreconciled() ) ];
-		foreach( $split['coming'] as $o ) {
+		$unpaid = $acct->getUnpaid( $to, $tz );
+		$counts[(int)$a['content_id']] = [ 'due' => count( array_filter( $unpaid, fn( $o ) => $o['overdue'] && $o['movable'] ) ), 'awaiting' => count( $acct->getUnreconciled() ) ];
+		foreach( $unpaid as $o ) {
 			$hasPlan = true;
 			$forecast[] = $o + [ 'account' => $a['title'], 'account_id' => (int)$a['content_id'] ];
 		}
