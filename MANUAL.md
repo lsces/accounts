@@ -45,6 +45,22 @@ Open the account, then use the **Import statements** icon (down arrow, top right
    *Other bank transaction*.
 3. **Import** adds the new lines. Loading the same statement twice adds nothing, so overlapping files are safe.
 
+### Checks that a statement is for this account
+
+The import page names the account it is importing into, with its sort code and number, above the files. Before
+anything is imported the preview also checks:
+
+- **The account number.** A statement PDF prints its sort code and account number, and a business CSV download has
+  the number in its file name. If it names a different account from this one, the preview says **Wrong account?**
+  and the import is blocked; nothing is imported, even if the page is submitted anyway. This needs the account's
+  own sort code and number, entered on **Edit** (bank accounts only: each account holds its own, so two accounts at the
+  same bank are told apart). A personal CSV has no number in it or its name, so it is checked by balance only. If the
+  account has no number yet, the preview offers a tick to record the one the statement shows, to be used only when
+  you are sure it is the right account.
+- **The balance follows on.** The balance the statement implies just before its first new line must equal what the
+  account holds the day before. If it does not, the preview shows both figures and the import needs the "Import
+  anyway" tick, because a gap (an earlier statement not loaded yet) looks the same as the wrong account.
+
 Each file you import is kept (with the text read out of a PDF beside it), and listed at the foot of the
 import page. After an import, lines are linked to suppliers automatically where a rule already exists
 (see below), and the page tells you how many.

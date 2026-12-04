@@ -270,6 +270,22 @@ class AccountsAccount extends LibertyContent {
 		return $this->storeRow( $hash );
 	}
 
+	/**
+	 * The bank's own identifiers for this account, kept on the account (a contact is the bank, not the account, and a
+	 * person can hold several accounts at one bank): sort code as six digits and account number as eight, or null.
+	 *
+	 * @return array{sortcode:?string,number:?string}
+	 */
+	public function getBankDetails(): array {
+		return [ 'sortcode' => $this->getPreference( 'accounts_sortcode' ) ?: null, 'number' => $this->getPreference( 'accounts_number' ) ?: null ];
+	}
+
+	/** Record the sort code and account number (already normalised by AccountsStatementCheck); null clears one. */
+	public function setBankDetails( ?string $pSortCode, ?string $pNumber ): void {
+		$this->storePreference( 'accounts_sortcode', $pSortCode );
+		$this->storePreference( 'accounts_number', $pNumber );
+	}
+
 	/** Whether the account's balance is cash in hand (counted in the front-page forecast). A tenancy ledger, say, is not. Default yes. */
 	public function isCash(): bool {
 		return $this->getPreference( 'accounts_cash', $this instanceof AccountsRent ? 'n' : 'y' ) !== 'n';

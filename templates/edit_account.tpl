@@ -36,9 +36,24 @@
 						<input type="text" class="form-control" id="link_search" autocomplete="off" value="{$contactTitle|escape}" placeholder="{tr}Type to search…{/tr}" />
 						<ul id="link_dropdown" class="dropdown-menu col-xs-12 pre-scrollable"></ul>
 					</div>
-					{formhelp note="The business contact for the bank or service holding the account; it supplies the sort code, number and addresses."}
+					{formhelp note="The business contact for the bank or service holding the account; it supplies the bank's addresses."}
 				{/forminput}
 			</div>
+			{if $hasNumber}
+			<div class="form-group">
+				{formlabel label="Sort code" for="sortcode"}
+				{forminput}
+					<input type="text" class="form-control" name="sortcode" id="sortcode" value="{$sortText|escape}" maxlength="8" size="10" placeholder="12-34-56" />
+				{/forminput}
+			</div>
+			<div class="form-group">
+				{formlabel label="Account number" for="accountnumber"}
+				{forminput}
+					<input type="text" class="form-control" name="accountnumber" id="accountnumber" value="{$numberText|escape}" maxlength="10" size="12" placeholder="12345678" />
+					{formhelp note="The bank's own number for this account. A statement that names a different account is refused at the import preview. Leave blank to skip that check."}
+				{/forminput}
+			</div>
+			{/if}
 			{if $isBank}
 			<div class="form-group">
 				{formlabel label="Opening balance" for="opening"}

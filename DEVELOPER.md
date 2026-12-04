@@ -72,6 +72,16 @@ partial update passes `xref_id` and only the fields to change. `isset( $hash['xr
 - `AccountsAccount` — account record; `getStatementLines()` (lines with running balance, tax year, supplier
   id/title via a LEFT JOIN on liberty_content), `getLine()`, `setLineSupplier()`, opening/balance/planned
   helpers, `isCash()`, `getCurrentBalance()` (newer of last line and latest noted balance).
+- `AccountsStatementCheck` — what a statement says it is for, checked before import (pure functions, no database): the
+  sort code and number from the PDF text (`pdftotext -layout`; the dashed `dd-dd-dd` + eight digits pair printed in the
+  page header, most frequent wins, so another account named in a transfer line does not) or, failing that, from the file
+  name (an eight-digit run that is not a date); `compareNumber()` gives ok / mismatch / unchecked; `impliedBefore()` and
+  `continuity()` compare the balance the statement implies before its first new line with the account's.
+  The account keeps its own `accounts_sortcode` (six digits) and `accounts_number` (eight) as content preferences
+  (`AccountsAccount::getBankDetails()` / `setBankDetails()`; edited on `edit_account.php`, bank accounts only; PayPal and
+  rent accounts have none). `import_statement.php` enforces both on `do_import` as well as in the preview: a number mismatch
+  is refused outright, a continuity gap needs the `confirm_gap` tick; an account with no number recorded is offered
+  `save_details`.
 - `AccountsImport` — CSV import and de-duplication; `store()` ends with `AccountsSupplier::fill()` for the
   account and returns the number linked. Files archived under `storage/accounts/archive/<account id>/`.
 - `AccountsPdfStatement` — personal statement PDF to the same CSV the business download gives, via

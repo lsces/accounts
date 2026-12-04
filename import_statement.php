@@ -102,6 +102,31 @@ if( $lines ) {
 $lines = $lines ? AccountsImport::classify( $gContent, $lines ) : [];
 $newCount = count( array_filter( $lines, fn( $l ) => $l['new'] ) );
 
+// Is this statement for this account? The number it names against the one recorded on the account (refused on a
+// mismatch), and whether it follows on from the account's balance (a warning needing a tick). PayPal has no bank number.
+$bankDetails = $isPaypal ? [ 'sortcode' => null, 'number' => null ] : $gContent->getBankDetails();
+$numberChecks = [];     // file => [ found sort code / number, result ]
+$numberBlocked = false;
+$offerDetails = null;   // the first number found while the account has none recorded
+if( !$isPaypal ) {
+	foreach( $files as $name => $text ) {
+		$found = AccountsStatementCheck::identify( $name, in_array( $name, $pdfs, true ) ? $pendingDir.$safeName( $name ) : null );
+		$cmp = AccountsStatementCheck::compareNumber( $found, $bankDetails );
+		$numberBlocked = $numberBlocked || $cmp === 'mismatch';
+		if( $found !== null && $bankDetails['number'] === null && $offerDetails === null ) {
+			$offerDetails = $found;
+		}
+		$numberChecks[] = [ 'file' => $name, 'found' => $found, 'result' => $cmp,
+			'sortcode' => $found ? AccountsStatementCheck::formatSortCode( (string)$found['sortcode'] ) : '' ];
+	}
+}
+$continuity = null;
+if( !$isPaypal && $newCount ) {
+	$opening = $gContent->getOpening();
+	$continuity = AccountsStatementCheck::continuity( $lines, $gContent->getStatementLines( $tz ), $opening ? bcadd( (string)$opening['amount'], '0', 2 ) : null );
+}
+$gap = $continuity !== null && !$continuity['ok'];
+
 // Transactions marked paid and not yet on a statement: pair them with the new lines (same amount, close date) so the import
 // can tie them off; what does not pair is left for the account's Unreconciled tab.
 $unrec = $gContent->getUnreconciled();
@@ -118,7 +143,22 @@ $stillUnmatched = count( $unrec ) - count( $matches );
 $noteCheck = $lines ? AccountsReconcile::compareNoted( $lines, $gContent->getNotedBalances(), $tz ) : [];
 
 $result = null;
+$refused = false;
 if( !empty( $_POST['do_import'] ) && $lines ) {
+	// Enforced here as well as in the preview, which can be bypassed: a number that names another account is never imported,
+	// and a statement that does not follow on needs the tick.
+	if( $numberBlocked ) {
+		$errors[] = KernelTools::tra( 'Nothing was imported: a statement names a different account from this one.' );
+		$refused = true;
+	} elseif( $gap && empty( $_POST['confirm_gap'] ) ) {
+		$errors[] = KernelTools::tra( 'Nothing was imported: the statement does not follow on from this account\'s balance. Tick the box to import it anyway.' );
+		$refused = true;
+	}
+}
+if( !empty( $_POST['do_import'] ) && $lines && !$refused ) {
+	if( !empty( $_POST['save_details'] ) && $offerDetails !== null && $bankDetails['number'] === null ) {
+		$gContent->setBankDetails( $offerDetails['sortcode'], $offerDetails['number'] );
+	}
 	// A first import into an account with no opening balance sets one, worked back from the first printed balance.
 	$hasLines = (bool)$gContent->mDb->getOne( "SELECT COUNT(*) FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` NOT IN (".AccountsAccount::NOT_LINES.")", [ (int)$gContent->mContentId ] );
 	$openingSet = null;
@@ -175,6 +215,13 @@ $gBitSmarty->assign( 'matchedLine', $matchedLine );
 $gBitSmarty->assign( 'stillUnmatched', $stillUnmatched );
 $gBitSmarty->assign( 'noteCheck',  $noteCheck );
 $gBitSmarty->assign( 'problems',   $problems );
+$gBitSmarty->assign( 'numberChecks',  $numberChecks );
+$gBitSmarty->assign( 'numberBlocked', $numberBlocked );
+$gBitSmarty->assign( 'offerDetails',  $offerDetails ? $offerDetails + [ 'sortcode_text' => AccountsStatementCheck::formatSortCode( (string)$offerDetails['sortcode'] ) ] : null );
+$gBitSmarty->assign( 'continuity',    $continuity );
+$gBitSmarty->assign( 'gap',           $gap );
+$gBitSmarty->assign( 'bankSortText',  AccountsStatementCheck::formatSortCode( (string)$bankDetails['sortcode'] ) );
+$gBitSmarty->assign( 'bankNumber',    $bankDetails['number'] );
 $gBitSmarty->assign( 'otherTypes', $otherTypes );
 $gBitSmarty->assign( 'archived',   $archived );
 $gBitSmarty->assign( 'result',     $result );
