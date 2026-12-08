@@ -170,7 +170,7 @@ xref_id (`AccountsImport::store()` returns `ids` by import key). `compareNoted()
 statement prints for the same day, shown in the preview as agrees / differs. Manual match on the account's Unreconciled tab.
 
 Vocabulary: `UNREC` is in `admin/schema_inc.php`; an install made before it needs it added from the site's local scheme
-(rdmcloud's `accounts.php` lists it) or by re-running the package install; a database restore removes it.
+(an `accounts.php` in `config/local/xref_schemes/`) or by re-running the package install; a database restore removes it.
 
 ## Pages
 
@@ -195,8 +195,7 @@ other lines. A club's reimbursements and the purchases behind them are reported 
 reference in the JSON ties them together for tracing only. **Not built yet:** the treatment list and the
 year-end report (headings only, about ten).
 
-## Local site pieces (webstack, not in this repo)
+## Local site pieces
 
-Local scheme `accounts.php` (STMT catch-up), contact type tags B05 Business supplier and B06 Household
-supplier, and the Local Imports loaders `accounts_plan_from_sheet.php` and `accounts_rent_from_sheet.php`
-(read the `.ods` with ZipArchive) live in the site's `config/local/`.
+Site-specific vocabulary, contact type tags and one-off loaders belong in the site's own `config/local/`, not in this
+package.
