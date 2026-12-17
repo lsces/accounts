@@ -34,11 +34,8 @@ in a local scheme (`config/local/xref_schemes/`, applied from liberty's Local Sc
 - `CONTACT` (all three); `OPENING`, `PLAN`, `BALANCE`, `UNREC` (bank, rent).
 - Statement-line items, `multiple=1`, 16 types: bank `DD BP CR VIS CTL DR TFR ATM OBP BANK_OTHER` (the
   bank's own Type column; `CTL` is the bank's `)))`); rent `RENT HB PAY`; PayPal `PP_SALE PP_BUY PP_FUND PP_REFUND PP_PAYOUT PP_OTHER`.
-- `STMT` on `contactbusiness` (group `links`) and `contactperson` (group `contact`): a statement-text rule.
-- The file begins with `unset( $gBitInstaller->mPackages[ACCOUNTS_PKG_NAME]['defaults'] )`. The installer's
-  cached `$gBitSystem` carries each package's seed list back on every page view, and
-  `registerSchemaDefault()` appends again, so seeds would run two or three times and die on the first unique
-  key. The clean fix would be in `BitSystem::registerSchemaDefault()` (shared kernel, not done).
+- `STMT` (statement text) is not seeded here: the contact package defines it on `contactbusiness` and `contactperson`, and accounts reads
+  the rows (`AccountsSupplier`). It is the contact's own fact about how it shows up on statements.
 
 ### Statement line row
 
