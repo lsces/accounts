@@ -53,7 +53,7 @@
 			dropdown:    '#link_dropdown',
 			idField:     '#supplier_id',
 			lookupUrl:   '{$smarty.const.CONTACT_PKG_URL}includes/lookup_contact.php',
-			extraParams: function() { return {}; },
+			extraParams: function() { return { list: 'accounts' }; },
 			label:       function(row) { return row.title + (row.scref ? ' (' + row.scref + ')' : ''); }
 		});
 		// Typing again after a pick starts a new search: drop the old choice so a half-typed name is never saved as it.

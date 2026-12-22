@@ -41,7 +41,7 @@ $gBitInstaller->registerUserPermissions( ACCOUNTS_PKG_NAME, [
 
 $gBitInstaller->registerRequirements( ACCOUNTS_PKG_NAME, [
 	'kernel'  => [ 'min' => '5.0.0' ],
-	'liberty' => [ 'min' => '5.0.2' ],
+	'liberty' => [ 'min' => '5.1.6' ],
 	'users'   => [ 'min' => '5.0.0' ],
 	'contact' => [ 'min' => '5.0.1' ],
 ] );
@@ -132,5 +132,14 @@ foreach( $lines as [ $guid, $item, $title, $sort ] ) {
 }
 
 // STMT (statement wording on a contact, matched by AccountsSupplier) is defined by the contact package, not here.
+
+// ── The payees the statement-line supplier picker offers: a business or person holding the accounts list entry BUSINESS or
+// HOUSEHOLD (the picker asks contact's lookup for list=accounts). The list's entries are edited on liberty's Xref Lists page;
+// the 'lists' group on contactbusiness and contactperson belongs to contact.
+foreach( [ 'contactbusiness', 'contactperson' ] as $guid ) {
+	$xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('accounts','$guid','lists','Accounts',1,3,3,'','list',NULL)";
+}
+$xrefItems[] = "INSERT INTO `{$X}liberty_xref_list` (`list_name`,`code`,`title`,`sort_order`) VALUES ('accounts','BUSINESS','Business supplier',1)";
+$xrefItems[] = "INSERT INTO `{$X}liberty_xref_list` (`list_name`,`code`,`title`,`sort_order`) VALUES ('accounts','HOUSEHOLD','Household supplier',2)";
 
 $gBitInstaller->registerSchemaDefault( ACCOUNTS_PKG_NAME, array_merge( $xrefTypes, $xrefItems ) );

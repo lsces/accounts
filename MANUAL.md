@@ -67,10 +67,11 @@ import page. After an import, lines are linked to suppliers automatically where 
 
 ## Suppliers
 
-Each line can be linked to the contact it was paid to or came from. Any contact can be chosen on any
-account, because a personal account sometimes pays a business supplier and the other way round. People
-count too: a transfer to a family member is a person contact. Contact tags such as *Business supplier*
-and *Household supplier* are for sorting and reports; they do not limit who you can pick.
+Each line can be linked to the contact it was paid to or came from. The contacts offered are those marked with the *Accounts* list
+(entries *Business supplier* and *Household supplier*), on any account, because a personal account sometimes pays a business
+supplier and the other way round. People count too: a transfer to a family member is a person contact marked in the same way. Mark a
+contact from its **Contact Lists** tab in the Contact package; a contact that is not marked is not offered. An administrator can add
+entries under **Liberty admin > Xref Lists**.
 
 On an account's page, each line has a **Set** (or **Change**) button:
 

@@ -34,6 +34,9 @@ in a local scheme (`config/local/xref_schemes/`, applied from liberty's Local Sc
 - `CONTACT` (all three); `OPENING`, `PLAN`, `BALANCE`, `UNREC` (bank, rent).
 - Statement-line items, `multiple=1`, 16 types: bank `DD BP CR VIS CTL DR TFR ATM OBP BANK_OTHER` (the
   bank's own Type column; `CTL` is the bank's `)))`); rent `RENT HB PAY`; PayPal `PP_SALE PP_BUY PP_FUND PP_REFUND PP_PAYOUT PP_OTHER`.
+- `accounts` (template `list`, `multiple=1`, group `lists` from contact) on `contactbusiness` and `contactperson`, with list entries `BUSINESS`
+  and `HOUSEHOLD`: who the supplier picker offers (`lookup_contact.php?list=accounts`). Requires liberty 5.1.6 and contact. Further entries are
+  added on liberty's Xref Lists page.
 - `STMT` (statement text) is not seeded here: the contact package defines it on `contactbusiness` and `contactperson`, and accounts reads
   the rows (`AccountsSupplier`). It is the contact's own fact about how it shows up on statements.
 
@@ -102,7 +105,7 @@ partial update passes `xref_id` and only the fields to change. `isset( $hash['xr
   rule's contact is skipped. Runs after every import and from `edit_line.php`.
 
 `edit_line.php` (permission `p_accounts_update`): the line read-only, a typeahead over contacts
-(`BitComponentTypeahead` to `contact/includes/lookup_contact.php`, both business and person), the match text
+(`BitComponentTypeahead` to `contact/includes/lookup_contact.php` with `list=accounts`, business and person contacts holding an `accounts` list entry), the match text
 prefilled from `suggest()`, and checkboxes Fill forward (default on) and Replace. Save sets the supplier;
 with text and Fill forward or Replace it adds the rule and fills (Replace: `fill( null, [[ text, contactId ]], true )`)
 and redirects to `view_account.php?...&filled=N`.
